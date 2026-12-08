@@ -1,0 +1,3002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Soltoshi War: Aria &amp; Kura RTS</title>
+    <style>
+        /* ====================================================================
+           1. GLOBAL RESET & 16-BIT RTS LAYOUT (FITS 100dvh / 100vw CLEANLY)
+           ==================================================================== */
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background:
+                radial-gradient(circle at 50% 15%, rgba(168, 85, 247, 0.22), transparent 55%),
+                radial-gradient(circle at 15% 85%, rgba(34, 211, 238, 0.12), transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(250, 204, 21, 0.12), transparent 45%),
+                #06030f;
+            color: #f8fafc;
+            font-family: "Courier New", Courier, monospace;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #app-shell {
+            width: 100%;
+            height: 100dvh;
+            max-width: 100vw;
+            max-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            gap: 4px;
+            padding: 4px 6px;
+            overflow: hidden;
+        }
+
+        #viewport-frame {
+            position: relative;
+            flex: 1 1 auto;
+            min-height: 0;
+            max-width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            overflow: hidden;
+            box-shadow:
+                0 0 0 2px #3b0764,
+                0 0 0 4px #a855f7,
+                0 10px 26px rgba(0, 0, 0, 0.9),
+                0 0 22px rgba(168, 85, 247, 0.25);
+            background: #090414;
+        }
+
+        canvas {
+            image-rendering: -moz-crisp-edges;
+            image-rendering: -webkit-crisp-edges;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            cursor: crosshair;
+        }
+
+        /* ====================================================================
+           2. CATEGORIZED RTS COMMAND DECK (MOVE/SEL, SKILLS, ECON, VIEW/SND)
+           ==================================================================== */
+        #rts-command-deck {
+            width: 100%;
+            max-width: 100%;
+            flex: 0 0 auto;
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            align-items: stretch;
+            gap: 4px;
+            z-index: 25;
+        }
+
+        .cmd-group {
+            min-width: 0;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 3px;
+            background: rgba(17, 7, 38, 0.94);
+            border: 1px solid rgba(192, 132, 252, 0.48);
+            border-radius: 7px;
+            padding: 3px 4px;
+            box-shadow: 0 2px 0 #120629;
+        }
+
+        .cmd-cat-tag {
+            width: 100%;
+            font-size: 7.5px;
+            line-height: 1;
+            letter-spacing: 0.05em;
+            color: #c084fc;
+            padding: 0 2px;
+            text-transform: uppercase;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .cmd-btn {
+            flex: 1 1 auto;
+            min-width: 0;
+            background: linear-gradient(180deg, #271052 0%, #160833 100%);
+            border: 1px solid rgba(192, 132, 252, 0.72);
+            border-radius: 5px;
+            color: #f3e8ff;
+            font-family: "Courier New", Courier, monospace;
+            font-weight: bold;
+            font-size: clamp(8px, 1.05vw, 10px);
+            line-height: 1.05;
+            padding: 4px 5px;
+            min-height: 26px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            cursor: pointer;
+            touch-action: manipulation;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            box-shadow: 0 2px 0 #0d0420;
+            transition: transform 0.05s ease, background 0.1s ease, border-color 0.1s ease;
+        }
+
+        .cmd-btn:hover {
+            border-color: #facc15;
+            color: #fef08a;
+        }
+
+        .cmd-btn:active, .cmd-btn.active {
+            transform: translateY(1px);
+            background: linear-gradient(180deg, #7e22ce 0%, #581c87 100%);
+            border-color: #22d3ee;
+            color: #ffffff;
+            box-shadow: 0 1px 0 #0d0420;
+        }
+
+        .cmd-btn-gold { border-color: #facc15; color: #fef08a; }
+        .cmd-btn-cyan { border-color: #22d3ee; color: #cffafe; }
+        .cmd-btn-pink { border-color: #f472b6; color: #fbcfe8; }
+        .cmd-btn-green { border-color: #4ade80; color: #dcfce7; }
+        .cmd-btn-red { border-color: #fb7185; color: #ffe4e6; }
+        .cmd-btn-muted { border-color: #94a3b8; color: #cbd5e1; }
+
+        .cmd-sub {
+            font-size: 7.5px;
+            opacity: 0.88;
+        }
+
+        /* Optional Touch Camera Pan Pad */
+        #touch-pan-pad {
+            position: fixed;
+            left: 8px;
+            bottom: 92px;
+            width: 88px;
+            height: 88px;
+            display: none;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 2px;
+            padding: 3px;
+            background: rgba(15, 6, 36, 0.9);
+            border: 1.5px solid rgba(192, 132, 252, 0.65);
+            border-radius: 8px;
+            z-index: 40;
+        }
+
+        #touch-pan-pad.visible {
+            display: grid;
+        }
+
+        .pan-btn {
+            background: rgba(59, 7, 100, 0.88);
+            border: 1px solid rgba(192, 132, 252, 0.5);
+            border-radius: 4px;
+            color: #f3e8ff;
+            font-family: "Courier New", Courier, monospace;
+            font-weight: bold;
+            font-size: 9px;
+            padding: 0;
+            cursor: pointer;
+            touch-action: none;
+        }
+
+        .pan-btn:active, .pan-btn.pressed {
+            background: #7e22ce;
+            border-color: #22d3ee;
+        }
+
+        @media (max-width: 820px) {
+            #rts-command-deck {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 3px;
+            }
+            .cmd-btn {
+                font-size: 8.5px;
+                padding: 4px 4px;
+                min-height: 25px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app-shell">
+        <div id="viewport-frame">
+            <canvas id="rtsCanvas" width="480" height="270"></canvas>
+        </div>
+
+        <!-- Categorized PC & Touch RTS Command Deck -->
+        <div id="rts-command-deck" aria-label="Categorized RTS Controls">
+            <!-- Category 1: MOVE/SEL -->
+            <div class="cmd-group" aria-label="Movement and Selection">
+                <span class="cmd-cat-tag">MOVE/SEL</span>
+                <button type="button" id="btn-sel-aria" class="cmd-btn cmd-btn-pink" title="Select Aria [1]">1:ARIA</button>
+                <button type="button" id="btn-sel-kura" class="cmd-btn cmd-btn-gold" title="Select Kura [2]">2:KURA</button>
+                <button type="button" id="btn-sel-all" class="cmd-btn cmd-btn-cyan" title="Select All Forces [3]">3:ALL</button>
+                <button type="button" id="btn-sel-guard" class="cmd-btn cmd-btn-gold" title="Cycle/Select Dark Elves &amp; Elf Archers [4]">ELF/DK</button>
+                <button type="button" id="btn-mode-cmd" class="cmd-btn cmd-btn-green active" title="Smart Order Mode: Tap/Click to Move, Harvest, or Attack">MOVE/ACT</button>
+                <button type="button" id="btn-mode-atk" class="cmd-btn cmd-btn-red" title="Attack-Move Mode [A / X]: Tap/Click Ground to Attack-Move">A:ATK-MV</button>
+                <button type="button" id="btn-order-stop" class="cmd-btn" title="Stop Selected [S / Z]">S:STOP</button>
+                <button type="button" id="btn-order-hold" class="cmd-btn" title="Hold Position [H]">H:HOLD</button>
+            </div>
+
+            <!-- Category 2: SKILLS -->
+            <div class="cmd-group" aria-label="Hero Skills and Starlance">
+                <span class="cmd-cat-tag">SKILLS</span>
+                <button type="button" id="btn-aria-snipe" class="cmd-btn cmd-btn-cyan" title="Aria Long-Range Starlance Strike [L]">L:SNIPE</button>
+                <button type="button" id="btn-spell-q" class="cmd-btn cmd-btn-cyan" title="Skill 1 [Q]: Starlight Heal / Riff Shockwave">Q:SK1</button>
+                <button type="button" id="btn-spell-w" class="cmd-btn cmd-btn-pink" title="Skill 2 [W]: Idol Nova / Fury Cleave">W:SK2</button>
+                <button type="button" id="btn-spell-e" class="cmd-btn cmd-btn-green" title="Skill 3 [E]: Aegis Ward / Riot Guard">E:SK3</button>
+                <button type="button" id="btn-spell-r" class="cmd-btn cmd-btn-gold" title="Skill 4 [R]: Starfall Barrage / Power Chord Slam">R:SK4</button>
+            </div>
+
+            <!-- Category 3: ECON -->
+            <div class="cmd-group" aria-label="Economy and Upgrades">
+                <span class="cmd-cat-tag">ECON</span>
+                <button type="button" id="btn-train-wisp" class="cmd-btn cmd-btn-cyan" title="Train Crystal Wisp (35 $PBTC) [F]">WISP <span class="cmd-sub">35</span></button>
+                <button type="button" id="btn-train-archer" class="cmd-btn cmd-btn-green" title="Train Adorable Elf Archer (50 $PBTC) [V]">ARCHER <span class="cmd-sub">50</span></button>
+                <button type="button" id="btn-train-guard" class="cmd-btn cmd-btn-gold" title="Train Dark Elf Soldier (60 $PBTC) [G]">DARK ELF <span class="cmd-sub">60</span></button>
+                <button type="button" id="btn-upg-atk" class="cmd-btn cmd-btn-pink" title="Upgrade Attack (80 $PBTC) [T]">ATK+ <span class="cmd-sub">80</span></button>
+                <button type="button" id="btn-upg-arm" class="cmd-btn cmd-btn-green" title="Upgrade Armor &amp; HP (80 $PBTC) [Y]">ARM+ <span class="cmd-sub">80</span></button>
+            </div>
+
+            <!-- Category 4: VIEW/SND -->
+            <div class="cmd-group" aria-label="View and Sound">
+                <span class="cmd-cat-tag">VIEW/SND</span>
+                <button type="button" id="btn-cam-center" class="cmd-btn" title="Center Camera [Space]">SPC:CAM</button>
+                <button type="button" id="btn-cam-pan" class="cmd-btn" title="Toggle Touch Pan Pad">PAN</button>
+                <button type="button" id="btn-audio-tune" class="cmd-btn cmd-btn-pink" title="Cycle Chiptune Track [N]">TUNE</button>
+                <button type="button" id="btn-audio-mute" class="cmd-btn cmd-btn-green" title="Mute / Unmute BGM [M]">BGM</button>
+                <button type="button" id="btn-start-restart" class="cmd-btn cmd-btn-gold" title="Start / Restart Campaign [Enter]">START</button>
+            </div>
+        </div>
+
+        <!-- Optional Touch Camera Pan D-Pad -->
+        <div id="touch-pan-pad" aria-label="Camera Pan Pad">
+            <div></div>
+            <button type="button" class="pan-btn" data-dir="up">▲</button>
+            <div></div>
+            <button type="button" class="pan-btn" data-dir="left">◀</button>
+            <button type="button" class="pan-btn" data-dir="center">●</button>
+            <button type="button" class="pan-btn" data-dir="right">▶</button>
+            <div></div>
+            <button type="button" class="pan-btn" data-dir="down">▼</button>
+            <div></div>
+        </div>
+    </div>
+
+<script>
+(() => {
+    "use strict";
+
+    // ========================================================================
+    // 1. ZERO-DEPENDENCY WEB AUDIO CHIPTUNE & RTS SFX SYNTHESIZER
+    // ========================================================================
+    const RTS_TRACKS = [
+        {
+            name: "Soltoshi Dawn March",
+            short: "DAWN MARCH",
+            tempoMs: 148,
+            wave: "triangle",
+            bass: [
+                110.00, 110.00, 146.83, 146.83, 164.81, 164.81, 146.83, 130.81,
+                98.00,  98.00,  130.81, 130.81, 146.83, 164.81, 130.81, 110.00
+            ],
+            lead: [
+                440.00, 523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25,
+                392.00, 493.88, 523.25, 659.25, 587.33, 523.25, 493.88, 440.00
+            ]
+        },
+        {
+            name: "Aria Idol Starlight",
+            short: "IDOL STAR",
+            tempoMs: 140,
+            wave: "sine",
+            bass: [
+                130.81, 164.81, 196.00, 261.63, 146.83, 174.61, 220.00, 196.00,
+                130.81, 164.81, 196.00, 164.81, 146.83, 196.00, 130.81, 130.81
+            ],
+            lead: [
+                523.25, 659.25, 783.99, 1046.50, 880.00, 783.99, 659.25, 587.33,
+                523.25, 783.99, 1046.50, 1174.66, 1046.50, 783.99, 659.25, 523.25
+            ]
+        },
+        {
+            name: "Kura Riff Citadel",
+            short: "KURA RIFF",
+            tempoMs: 132,
+            wave: "sawtooth",
+            bass: [
+                82.41,  82.41,  110.00, 82.41,  98.00,  98.00,  123.47, 110.00,
+                82.41,  82.41,  110.00, 130.81, 146.83, 130.81, 110.00, 98.00
+            ],
+            lead: [
+                329.63, 392.00, 440.00, 493.88, 587.33, 493.88, 440.00, 392.00,
+                329.63, 440.00, 523.25, 659.25, 587.33, 523.25, 440.00, 329.63
+            ]
+        },
+        {
+            name: "Crystal Sanctum Hymn",
+            short: "SANCTUM",
+            tempoMs: 162,
+            wave: "triangle",
+            bass: [
+                146.83, 146.83, 220.00, 196.00, 164.81, 164.81, 220.00, 146.83,
+                130.81, 130.81, 196.00, 174.61, 146.83, 196.00, 146.83, 146.83
+            ],
+            lead: [
+                587.33, 739.99, 880.00, 783.99, 659.25, 739.99, 880.00, 1174.66,
+                523.25, 659.25, 783.99, 698.46, 587.33, 783.99, 739.99, 587.33
+            ]
+        }
+    ];
+
+    class RtsAudioSynth {
+        constructor() {
+            this.ctx = null;
+            this.muted = false;
+            this.trackIdx = 0;
+            this.step = 0;
+            this.timer = null;
+        }
+
+        get currentTrack() {
+            return RTS_TRACKS[this.trackIdx] || RTS_TRACKS[0];
+        }
+
+        init() {
+            try {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                        this.startLoop();
+                    }
+                }
+                if (this.ctx && this.ctx.state === "suspended") {
+                    this.ctx.resume().catch(() => {});
+                }
+            } catch (_) {
+                // Ignore audio context errors on restricted devices
+            }
+        }
+
+        toggleMute() {
+            this.muted = !this.muted;
+            return !this.muted;
+        }
+
+        nextTrack() {
+            this.trackIdx = (this.trackIdx + 1) % RTS_TRACKS.length;
+            this.step = 0;
+            this.startLoop();
+            this.tone(523.25, 0.08, "triangle", 0.055, 0, 783.99);
+            return this.currentTrack;
+        }
+
+        tone(freq, dur, type = "square", vol = 0.05, delay = 0, slideTo = null) {
+            try {
+                if (!this.ctx || this.muted || this.ctx.state !== "running") return;
+                const now = this.ctx.currentTime + delay;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(Math.max(28, freq), now);
+                if (slideTo) {
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(28, slideTo), now + dur);
+                }
+                gain.gain.setValueAtTime(0.0008, now);
+                gain.gain.linearRampToValueAtTime(vol, now + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.0006, now + dur);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + dur + 0.02);
+            } catch (_) {
+                // Ignore audio node errors
+            }
+        }
+
+        startLoop() {
+            if (this.timer) clearInterval(this.timer);
+            const trk = this.currentTrack;
+            this.timer = setInterval(() => {
+                if (!this.ctx || this.muted || this.ctx.state !== "running") return;
+                const active = this.currentTrack;
+                const b = active.bass[this.step % active.bass.length];
+                const l = active.lead[this.step % active.lead.length];
+                this.tone(b, 0.14, "triangle", 0.032);
+                if (this.step % 2 === 0) {
+                    this.tone(l, 0.11, active.wave, 0.016);
+                }
+                this.step++;
+            }, trk.tempoMs);
+        }
+
+        sfxSelect(isHeavy = false) {
+            if (isHeavy) {
+                this.tone(246.94, 0.07, "sawtooth", 0.05, 0, 329.63);
+            } else {
+                this.tone(659.25, 0.07, "sine", 0.05, 0, 880.00);
+            }
+        }
+
+        sfxOrder(attackMove = false) {
+            if (attackMove) {
+                this.tone(329.63, 0.08, "sawtooth", 0.055, 0, 440.00);
+                this.tone(440.00, 0.08, "square", 0.04, 0.04);
+            } else {
+                this.tone(523.25, 0.07, "triangle", 0.05, 0, 659.25);
+            }
+        }
+
+        sfxHarvest() {
+            this.tone(880.00, 0.06, "sine", 0.04, 0, 1174.66);
+        }
+
+        sfxAttack(isKura = false, isSnipe = false) {
+            if (isSnipe) {
+                this.tone(1174.66, 0.11, "sine", 0.06, 0, 1760.00);
+                this.tone(783.99, 0.09, "triangle", 0.04, 0.02, 1318.51);
+            } else if (isKura) {
+                this.tone(164.81, 0.11, "sawtooth", 0.055, 0, 73.42);
+            } else {
+                this.tone(783.99, 0.09, "triangle", 0.045, 0, 1046.50);
+            }
+        }
+
+        sfxSkill1() {
+            this.tone(587.33, 0.12, "sine", 0.07, 0, 880.00);
+            this.tone(880.00, 0.16, "triangle", 0.06, 0.06, 1174.66);
+        }
+
+        sfxSkill2() {
+            this.tone(196.00, 0.22, "sawtooth", 0.08, 0, 65.41);
+            this.tone(523.25, 0.16, "square", 0.055, 0.03, 1046.50);
+        }
+
+        sfxSkill3() {
+            this.tone(392.00, 0.10, "triangle", 0.065, 0, 783.99);
+            this.tone(659.25, 0.14, "sine", 0.055, 0.05, 987.77);
+        }
+
+        sfxSkill4() {
+            [392.00, 523.25, 659.25, 783.99, 1046.50].forEach((f, idx) => {
+                this.tone(f, 0.10, idx % 2 === 0 ? "triangle" : "sawtooth", 0.055, idx * 0.035);
+            });
+        }
+
+        sfxTrain() {
+            [440, 554.37, 659.25, 880].forEach((f, idx) => {
+                this.tone(f, 0.08, "triangle", 0.055, idx * 0.04);
+            });
+        }
+
+        sfxWaveAlert() {
+            [293.66, 220.00, 293.66].forEach((f, idx) => {
+                this.tone(f, 0.14, "sawtooth", 0.065, idx * 0.12);
+            });
+        }
+
+        sfxEnemyDeath() {
+            this.tone(190.00, 0.15, "sawtooth", 0.06, 0, 55.00);
+        }
+    }
+
+    // ========================================================================
+    // 2. WORLD CONSTANTS (480x270 INTERNAL PIXEL CANVAS, WORLD 960x540)
+    // ========================================================================
+    const VIEW_W = 480;
+    const VIEW_H = 270;
+    const HUD_H = 44;
+    const PLAY_H = VIEW_H - HUD_H; // 226px battlefield viewport
+    const WORLD_W = 960;
+    const WORLD_H = 540;
+
+    // ========================================================================
+    // 3. WARCRAFT 3-STYLE RTS ENGINE STARRING ARIA & KURA
+    // ========================================================================
+    class SoltoshiRtsGame {
+        constructor(canvas) {
+            this.canvas = canvas;
+            this.ctx = canvas.getContext("2d");
+            this.ctx.imageSmoothingEnabled = false;
+
+            this.audio = new RtsAudioSynth();
+
+            // Game state
+            this.phase = "title"; // "title" | "playing" | "victory" | "defeat"
+            this.crystals = 150; // Purple Crystal / $PBTC
+            this.wave = 1;
+            this.maxWaves = 5;
+            this.waveTimer = 9.0;
+            this.earlyWhaleTimer = 14.0;
+            this.earlyWhaleSpawned = false;
+            this.whaleCycleState = "inactive"; // "inactive" | "active_pass" | "cooldown"
+            this.whaleCycleTimer = 0;
+            this.atkUpgrades = 0;
+            this.armUpgrades = 0;
+            this.score = 0;
+            this.guardCycleIdx = 0;
+            this.bannerText = "SOLTOSHI SANCTUARY UNDER SIEGE";
+            this.bannerTimer = 3.0;
+
+            // Camera & order modes
+            this.camX = 0;
+            this.camY = 120;
+            this.panPadVisible = false;
+            this.panPadDir = null;
+            this.attackMoveMode = false;
+            this.keys = Object.create(null);
+            this.justPressed = Object.create(null);
+
+            // Pointer & box selection state
+            this.dragSelect = {
+                active: false,
+                startScreenX: 0,
+                startScreenY: 0,
+                curScreenX: 0,
+                curScreenY: 0,
+                moved: false
+            };
+            this.rightDragPan = {
+                active: false,
+                lastX: 0,
+                lastY: 0
+            };
+
+            // Entities
+            this.base = {
+                x: 155,
+                y: 280,
+                r: 28,
+                hp: 880,
+                maxHp: 880,
+                flash: 0
+            };
+            this.nodes = [];
+            this.units = [];
+            this.enemies = [];
+            this.projectiles = [];
+            this.effects = [];
+            this.floatingTexts = [];
+            this.selectedIds = [];
+            this.nextId = 1;
+
+            this.bindEvents();
+            this.resizeViewport();
+            this.setupMatch();
+        }
+
+        resizeViewport() {
+            const frame = document.getElementById("viewport-frame");
+            const deck = document.getElementById("rts-command-deck");
+            const deckH = deck ? deck.getBoundingClientRect().height : 84;
+            const availW = Math.max(240, window.innerWidth - 16);
+            const availH = Math.max(140, window.innerHeight - deckH - 22);
+            const aspect = VIEW_W / VIEW_H;
+
+            let w = availW;
+            let h = Math.round(w / aspect);
+            if (h > availH) {
+                h = availH;
+                w = Math.round(h * aspect);
+            }
+            if (frame) {
+                frame.style.width = `${Math.floor(w)}px`;
+                frame.style.height = `${Math.floor(h)}px`;
+            }
+        }
+
+        setupMatch() {
+            this.crystals = 150;
+            this.wave = 1;
+            this.waveTimer = 9.0;
+            this.earlyWhaleTimer = 14.0;
+            this.earlyWhaleSpawned = false;
+            this.whaleCycleState = "inactive";
+            this.whaleCycleTimer = 0;
+            this.atkUpgrades = 0;
+            this.armUpgrades = 0;
+            this.score = 0;
+            this.guardCycleIdx = 0;
+            this.setAttackMoveMode(false);
+
+            this.base = {
+                x: 155,
+                y: 280,
+                r: 28,
+                hp: 880,
+                maxHp: 880,
+                flash: 0
+            };
+
+            // Purple Crystal / $PBTC resource nodes around the valley (deeper pools reward multiple Wisps)
+            this.nodes = [
+                { id: "n1", x: 88,  y: 165, amount: 750, maxAmount: 750, pulse: 0.2 },
+                { id: "n2", x: 112, y: 400, amount: 750, maxAmount: 750, pulse: 1.4 },
+                { id: "n3", x: 265, y: 140, amount: 850, maxAmount: 850, pulse: 2.3 },
+                { id: "n4", x: 315, y: 430, amount: 850, maxAmount: 850, pulse: 3.1 },
+                { id: "n5", x: 500, y: 270, amount: 1100, maxAmount: 1100, pulse: 4.0 }
+            ];
+
+            this.units = [];
+            this.enemies = [];
+            this.projectiles = [];
+            this.effects = [];
+            this.floatingTexts = [];
+
+            // Hero 1: Aria (Idol Witch) & Hero 2: Kura (Rocker Witch)
+            const aria = this.createUnit("aria", this.base.x + 56, this.base.y - 24);
+            const kura = this.createUnit("kura", this.base.x + 62, this.base.y + 24);
+
+            // Crystal Wisps, Adorable Elf Archer & forward-lined Dark Elf Soldiers
+            const wisp1 = this.createUnit("wisp", this.base.x - 24, this.base.y - 46);
+            const wisp2 = this.createUnit("wisp", this.base.x - 24, this.base.y + 46);
+            const archer1 = this.createUnit("archer", this.base.x + 118, this.base.y - 16);
+            const guard1 = this.createUnit("guard", this.base.x + 150, this.base.y - 48);
+            const guard2 = this.createUnit("guard", this.base.x + 156, this.base.y + 52);
+
+            this.orderHarvest(wisp1, this.nodes[0]);
+            this.orderHarvest(wisp2, this.nodes[1]);
+            this.assignForwardGuardPatrol(archer1, 2);
+            this.assignForwardGuardPatrol(guard1, 0);
+            this.assignForwardGuardPatrol(guard2, 1);
+
+            this.selectedIds = [aria.id, kura.id];
+            this.centerCameraOn(this.base.x + 130, this.base.y);
+
+            // Spawn initial FUD skirmishers and rival FUD Whale wave scouts
+            this.spawnFudPack(1, true);
+            this.spawnWhaleWave(1, true);
+            this.showBanner("WAVE 1: FUD CLANS & WHALE WAVE CLASH!", 2.8);
+        }
+
+        assignForwardGuardPatrol(guard, slotIdx = 0) {
+            // Forward battle line outside the base: spaced formation away from Sanctuary & corners
+            const laneOffsetY = (slotIdx % 2 === 0 ? -1 : 1) * (44 + (Math.floor(slotIdx / 2) % 3) * 26);
+            const frontX = Math.min(this.base.x + 255, 435 + ((slotIdx * 28) % 90));
+            const anchorY = Math.max(125, Math.min(WORLD_H - 125, this.base.y + laneOffsetY));
+            const waypoints = [
+                { x: frontX, y: anchorY },
+                { x: Math.min(this.base.x + 300, frontX + 55), y: Math.max(120, Math.min(WORLD_H - 120, anchorY + (slotIdx % 2 === 0 ? 18 : -18))) }
+            ];
+            guard.order = "patrol";
+            guard.holdPos = false;
+            guard.formationSlot = slotIdx;
+            guard.patrolPoints = waypoints;
+            guard.patrolIndex = 0;
+            guard.targetX = waypoints[0].x;
+            guard.targetY = waypoints[0].y;
+            guard.targetEntityId = null;
+            guard.targetNodeId = null;
+        }
+
+        startNewGame() {
+            this.audio.init();
+            this.phase = "playing";
+            this.setupMatch();
+            this.audio.sfxTrain();
+        }
+
+        createUnit(kind, x, y) {
+            const id = this.nextId++;
+            const bonusAtk = this.atkUpgrades * 3;
+            const bonusHp = this.armUpgrades * 28;
+            const bonusArm = this.armUpgrades * 1;
+
+            if (kind === "aria") {
+                const u = {
+                    id, kind: "aria", name: "ARIA", isHero: true,
+                    x, y, r: 9,
+                    hp: 255 + bonusHp * 2, maxHp: 255 + bonusHp * 2,
+                    mana: 120, maxMana: 120,
+                    atk: 18 + bonusAtk * 2, snipeDmg: 38 + bonusAtk * 3, armor: 2 + bonusArm,
+                    range: 98, snipeRange: 215, speed: 70, cooldown: 0, snipeCd: 0, attackCdMax: 0.54,
+                    cd1: 0, cd1Max: 5.0,  // Q: Starlight Heal Pulse
+                    cd2: 0, cd2Max: 7.5,  // W: Idol Starlight Nova
+                    cd3: 0, cd3Max: 6.5,  // E: Aegis Ward
+                    cd4: 0, cd4Max: 11.5, // R: Starfall Barrage
+                    buffTimer: 0, wardTimer: 0, shield: 0,
+                    order: "idle", holdPos: false,
+                    targetX: x, targetY: y, targetEntityId: null, targetNodeId: null,
+                    patrolPoints: null, patrolIndex: 0,
+                    facing: 1, walkPhase: 0, flash: 0, carry: 0
+                };
+                this.units.push(u);
+                return u;
+            }
+
+            if (kind === "kura") {
+                const u = {
+                    id, kind: "kura", name: "KURA", isHero: true,
+                    x, y, r: 10,
+                    hp: 310 + bonusHp * 2.5, maxHp: 310 + bonusHp * 2.5,
+                    mana: 120, maxMana: 120,
+                    atk: 26 + bonusAtk * 2.5, armor: 4 + bonusArm,
+                    range: 34, speed: 66, cooldown: 0, attackCdMax: 0.62,
+                    cd1: 0, cd1Max: 5.5,  // Q: Riff Shockwave
+                    cd2: 0, cd2Max: 8.0,  // W: Rocker Fury Cleave
+                    cd3: 0, cd3Max: 6.5,  // E: Riot Guard
+                    cd4: 0, cd4Max: 11.5, // R: Power Chord Slam
+                    buffTimer: 0, wardTimer: 0, shield: 0,
+                    order: "idle", holdPos: false,
+                    targetX: x, targetY: y, targetEntityId: null, targetNodeId: null,
+                    patrolPoints: null, patrolIndex: 0,
+                    facing: 1, walkPhase: 0, flash: 0, carry: 0
+                };
+                this.units.push(u);
+                return u;
+            }
+
+            if (kind === "wisp") {
+                const u = {
+                    id, kind: "wisp", name: "WISP", isHero: false,
+                    x, y, r: 5,
+                    hp: 60 + bonusHp, maxHp: 60 + bonusHp,
+                    mana: 0, maxMana: 0,
+                    atk: 5 + bonusAtk, armor: bonusArm,
+                    range: 24, speed: 62, cooldown: 0, attackCdMax: 0.85,
+                    cd1: 0, cd1Max: 1, cd2: 0, cd2Max: 1, cd3: 0, cd3Max: 1, cd4: 0, cd4Max: 1,
+                    buffTimer: 0, wardTimer: 0, shield: 0,
+                    order: "idle", holdPos: false,
+                    targetX: x, targetY: y, targetEntityId: null, targetNodeId: null,
+                    patrolPoints: null, patrolIndex: 0,
+                    facing: 1, walkPhase: 0, flash: 0, carry: 0, gatherTimer: 0
+                };
+                this.units.push(u);
+                return u;
+            }
+
+            if (kind === "archer") {
+                // Adorable Elf Archer: nimble ranger with pointed elf ears, emerald/silver cloak & bow
+                const u = {
+                    id, kind: "archer", name: "ELF ARCHER", isHero: false,
+                    x, y, r: 8,
+                    hp: 105 + bonusHp * 1.1, maxHp: 105 + bonusHp * 1.1,
+                    mana: 0, maxMana: 0,
+                    atk: 13 + bonusAtk * 1.3, armor: 1 + bonusArm,
+                    range: 136, speed: 74, cooldown: 0, attackCdMax: 0.64,
+                    attackAnim: 0, attackAnimMax: 0.22, attackAngle: 0,
+                    cd1: 0, cd1Max: 1, cd2: 0, cd2Max: 1, cd3: 0, cd3Max: 1, cd4: 0, cd4Max: 1,
+                    buffTimer: 0, wardTimer: 0, shield: 0,
+                    order: "idle", holdPos: false,
+                    targetX: x, targetY: y, targetEntityId: null, targetNodeId: null,
+                    patrolPoints: null, patrolIndex: 0,
+                    facing: 1, walkPhase: 0, flash: 0, carry: 0
+                };
+                this.units.push(u);
+                return u;
+            }
+
+            // Dark Elf Soldier (obsidian/violet & crimson armor, glowing eyes, twin-blade/glaive lunge)
+            const u = {
+                id, kind: "guard", name: "DARK ELF", isHero: false,
+                x, y, r: 10,
+                hp: 150 + bonusHp * 1.5, maxHp: 150 + bonusHp * 1.5,
+                mana: 0, maxMana: 0,
+                atk: 15 + bonusAtk, armor: 3 + bonusArm,
+                range: 36, speed: 66, cooldown: 0, attackCdMax: 0.68,
+                attackAnim: 0, attackAnimMax: 0.22, attackAngle: 0,
+                cd1: 0, cd1Max: 1, cd2: 0, cd2Max: 1, cd3: 0, cd3Max: 1, cd4: 0, cd4Max: 1,
+                buffTimer: 0, wardTimer: 0, shield: 0,
+                order: "idle", holdPos: false,
+                targetX: x, targetY: y, targetEntityId: null, targetNodeId: null,
+                patrolPoints: null, patrolIndex: 0,
+                facing: 1, walkPhase: 0, flash: 0, carry: 0
+            };
+            this.units.push(u);
+            return u;
+        }
+
+        // Factions:
+        // "fud" = FUD Drones, Bearish Imps, Phantom Shaders, Brutes, Elite Overlords, and Red Final FUD Whale
+        // "whale_wave" = Rival FUD Whale wave forces, Elite Dreadfins & Mid-Wave FUD Whale boss
+        createEnemy(kind, x, y, waveScale = 1, faction = "fud") {
+            const id = this.nextId++;
+            const mult = 1 + (waveScale - 1) * 0.26;
+
+            if (kind === "boss") {
+                const isFinalWhale = waveScale >= this.maxWaves;
+                const e = {
+                    id,
+                    kind: "boss",
+                    faction: isFinalWhale ? "fud" : "whale_wave",
+                    name: isFinalWhale ? "RED FINAL FUD WHALE" : "FUD WHALE",
+                    isBoss: true,
+                    isFinalBoss: isFinalWhale,
+                    x, y,
+                    r: isFinalWhale ? 36 : 26,
+                    hp: Math.round((isFinalWhale ? 1680 : 860) * mult),
+                    maxHp: Math.round((isFinalWhale ? 1680 : 860) * mult),
+                    atk: Math.round((isFinalWhale ? 48 : 32) * mult),
+                    armor: isFinalWhale ? 7 : 4,
+                    range: isFinalWhale ? 146 : 108,
+                    speed: isFinalWhale ? 28 : 33,
+                    cooldown: 0.65,
+                    attackCdMax: isFinalWhale ? 1.0 : 1.12,
+                    passTimer: 60.0,
+                    facing: -1,
+                    walkPhase: 0,
+                    flash: 0,
+                    reward: isFinalWhale ? 650 : 260
+                };
+                this.enemies.push(e);
+                return e;
+            }
+            if (kind === "elite_overlord") {
+                const e = {
+                    id, kind: "elite_overlord", faction: "fud", name: "ELITE FUD OVERLORD",
+                    isBoss: false, isElite: true,
+                    x, y, r: 14,
+                    hp: Math.round(290 * mult), maxHp: Math.round(290 * mult),
+                    atk: Math.round(29 * mult), armor: 5,
+                    range: 96, speed: 42, cooldown: 0.45, attackCdMax: 0.88,
+                    facing: -1, walkPhase: 0, flash: 0, reward: 85
+                };
+                this.enemies.push(e);
+                return e;
+            }
+            if (kind === "elite_whale") {
+                const e = {
+                    id, kind: "elite_whale", faction: "whale_wave", name: "ELITE DREADFIN",
+                    isBoss: false, isElite: true,
+                    x, y, r: 14,
+                    hp: Math.round(310 * mult), maxHp: Math.round(310 * mult),
+                    atk: Math.round(30 * mult), armor: 5,
+                    range: 92, speed: 44, cooldown: 0.45, attackCdMax: 0.86,
+                    facing: -1, walkPhase: 0, flash: 0, reward: 90
+                };
+                this.enemies.push(e);
+                return e;
+            }
+            if (kind === "whale_fin") {
+                const e = {
+                    id, kind: "whale_fin", faction: "whale_wave", name: "WHALE FIN", isBoss: false,
+                    x, y, r: 9,
+                    hp: Math.round(155 * mult), maxHp: Math.round(155 * mult),
+                    atk: Math.round(19 * mult), armor: 2,
+                    range: 76, speed: 46, cooldown: 0.45, attackCdMax: 0.92,
+                    facing: -1, walkPhase: 0, flash: 0, reward: 35
+                };
+                this.enemies.push(e);
+                return e;
+            }
+            if (kind === "phantom") {
+                const e = {
+                    id, kind: "phantom", faction: "fud", name: "PHANTOM SHADER", isBoss: false,
+                    x, y, r: 7,
+                    hp: Math.round(95 * mult), maxHp: Math.round(95 * mult),
+                    atk: Math.round(18 * mult), armor: 1,
+                    range: 90, speed: 48, cooldown: 0.45, attackCdMax: 1.0,
+                    facing: -1, walkPhase: 0, flash: 0, reward: 30
+                };
+                this.enemies.push(e);
+                return e;
+            }
+            if (kind === "brute") {
+                const e = {
+                    id, kind: "brute", faction: "fud", name: "FUD BRUTE", isBoss: false,
+                    x, y, r: 10,
+                    hp: Math.round(185 * mult), maxHp: Math.round(185 * mult),
+                    atk: Math.round(22 * mult), armor: 2,
+                    range: 30, speed: 38, cooldown: 0.45, attackCdMax: 0.95,
+                    facing: -1, walkPhase: 0, flash: 0, reward: 42
+                };
+                this.enemies.push(e);
+                return e;
+            }
+            if (kind === "drone") {
+                const e = {
+                    id, kind: "drone", faction: "fud", name: "FUD DRONE", isBoss: false,
+                    x, y, r: 6,
+                    hp: Math.round(72 * mult), maxHp: Math.round(72 * mult),
+                    atk: Math.round(14 * mult), armor: 1,
+                    range: 68, speed: 54, cooldown: 0.4, attackCdMax: 0.84,
+                    facing: -1, walkPhase: 0, flash: 0, reward: 22
+                };
+                this.enemies.push(e);
+                return e;
+            }
+            // Bearish Imp
+            const e = {
+                id, kind: "imp", faction: "fud", name: "BEARISH IMP", isBoss: false,
+                x, y, r: 7,
+                hp: Math.round(82 * mult), maxHp: Math.round(82 * mult),
+                atk: Math.round(15 * mult), armor: 1,
+                range: 28, speed: 50, cooldown: 0.4, attackCdMax: 0.85,
+                facing: -1, walkPhase: 0, flash: 0, reward: 24
+            };
+            this.enemies.push(e);
+            return e;
+        }
+
+        spawnEarlyWhaleRaid() {
+            const wy = 195;
+            const wx = this.base.x + 290;
+            this.createEnemy("boss", wx, wy, 1, "whale_wave");
+            this.createEnemy("elite_whale", wx + 34, wy - 36, 1, "whale_wave");
+            this.createEnemy("elite_overlord", wx + 46, wy + 38, 1, "fud");
+            this.whaleCycleState = "active_pass";
+            this.whaleCycleTimer = 60.0;
+            this.centerCameraOn(wx - 40, wy);
+            this.showBanner("FUD WHALE & ELITES INBOUND! (60S PASS)", 3.2);
+            this.addFloatingText(wx, wy - 24, "FUD WHALE BOSS!", "#38bdf8");
+            this.audio.sfxWaveAlert();
+        }
+
+        spawnWhaleWave(waveNum, initialScout = false) {
+            const count = initialScout ? 2 : Math.min(5, 3 + Math.floor(waveNum * 0.6));
+            for (let i = 0; i < count; i++) {
+                const wy = 135 + ((i * 102 + waveNum * 37) % (WORLD_H - 190));
+                const wx = WORLD_W - 88 - i * 24;
+                this.createEnemy("whale_fin", wx, wy, waveNum, "whale_wave");
+            }
+            if (!initialScout && waveNum >= 2) {
+                const elites = Math.min(3, Math.floor(waveNum / 2) + 1);
+                for (let j = 0; j < elites; j++) {
+                    const ey = 145 + ((j * 125 + waveNum * 41) % (WORLD_H - 200));
+                    this.createEnemy("elite_whale", WORLD_W - 105 - j * 28, ey, waveNum, "whale_wave");
+                }
+                this.addFloatingText(WORLD_W - 135, 118, "ELITE WHALE WAVE!", "#38bdf8");
+            } else if (!initialScout) {
+                this.addFloatingText(WORLD_W - 125, 118, "WHALE WAVE INBOUND!", "#38bdf8");
+            }
+        }
+
+        spawnFudPack(waveNum, initialScout = false) {
+            const count = initialScout ? 4 : Math.min(10, 6 + waveNum);
+            const roster = ["drone", "imp", "phantom", "brute"];
+            for (let i = 0; i < count; i++) {
+                const laneY = 115 + ((i * 78 + waveNum * 47) % (WORLD_H - 175));
+                const spawnX = WORLD_W - 48 - (i % 3) * 26;
+                const kind = initialScout
+                    ? roster[i % 4]
+                    : roster[(i + waveNum) % roster.length];
+                this.createEnemy(kind, spawnX, laneY, waveNum, "fud");
+            }
+            if (!initialScout && waveNum >= 2) {
+                const overlords = Math.min(3, Math.floor(waveNum / 2) + 1);
+                for (let k = 0; k < overlords; k++) {
+                    const oy = 135 + ((k * 118 + waveNum * 53) % (WORLD_H - 190));
+                    this.createEnemy("elite_overlord", WORLD_W - 72 - k * 26, oy, waveNum, "fud");
+                }
+            }
+            if (!initialScout) {
+                this.spawnWhaleWave(waveNum, false);
+            }
+            if (!initialScout && waveNum >= 2) {
+                const hasBoss = this.enemies.some((e) => e.isBoss);
+                if (!hasBoss) {
+                    const bossY = waveNum % 2 === 0 ? 225 : 325;
+                    const bossX = Math.min(WORLD_W - 95, this.base.x + 360);
+                    const boss = this.createEnemy("boss", bossX, bossY, waveNum, waveNum >= this.maxWaves ? "fud" : "whale_wave");
+                    this.whaleCycleState = "active_pass";
+                    this.whaleCycleTimer = 60.0;
+                    this.centerCameraOn(bossX, bossY);
+                    this.showBanner(
+                        boss.isFinalBoss
+                            ? `WAVE ${waveNum}/${this.maxWaves}: MASSIVE RED FINAL FUD WHALE!`
+                            : `WAVE ${waveNum}/${this.maxWaves}: FUD WHALE & ELITES!`,
+                        3.4
+                    );
+                    this.audio.sfxWaveAlert();
+                } else {
+                    this.showBanner(`WAVE ${waveNum}/${this.maxWaves}: ELITE FUD & WHALE SURGE!`, 2.6);
+                    this.audio.sfxWaveAlert();
+                }
+            } else if (!initialScout) {
+                this.showBanner(`WAVE ${waveNum}/${this.maxWaves}: FUD & WHALE WAVE CLASH!`, 2.5);
+                this.audio.sfxWaveAlert();
+            }
+        }
+
+        showBanner(text, dur = 2.2) {
+            this.bannerText = text;
+            this.bannerTimer = dur;
+        }
+
+        addFloatingText(x, y, text, color = "#fef08a") {
+            this.floatingTexts.push({ x, y, vy: -18, text, color, life: 0.85, maxLife: 0.85 });
+        }
+
+        addBurst(x, y, color, count = 7) {
+            for (let i = 0; i < count; i++) {
+                const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+                const spd = 22 + Math.random() * 48;
+                this.effects.push({
+                    type: "spark",
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    color,
+                    size: Math.random() < 0.5 ? 2 : 3,
+                    life: 0.32,
+                    maxLife: 0.32
+                });
+            }
+        }
+
+        addRing(x, y, maxR, color) {
+            this.effects.push({
+                type: "ring",
+                x, y,
+                r: 4,
+                maxR,
+                color,
+                life: 0.38,
+                maxLife: 0.38
+            });
+        }
+
+        // ====================================================================
+        // 4. SELECTION, CAMERA & RTS ORDERS (PC + TOUCHSCREEN)
+        // ====================================================================
+        getSelectedUnits() {
+            return this.units.filter((u) => this.selectedIds.includes(u.id));
+        }
+
+        selectByKind(kind) {
+            this.audio.init();
+            const matches = kind === "guard"
+                ? this.units.filter((u) => u.kind === "guard" || u.kind === "archer")
+                : this.units.filter((u) => u.kind === kind);
+            if (matches.length === 0) return;
+
+            if (kind === "guard" && matches.length > 1) {
+                const idx = this.guardCycleIdx % matches.length;
+                this.guardCycleIdx++;
+                this.selectedIds = [matches[idx].id];
+                this.audio.sfxSelect(true);
+                this.centerCameraOn(matches[idx].x, matches[idx].y);
+                return;
+            }
+
+            this.selectedIds = matches.map((u) => u.id);
+            this.audio.sfxSelect(kind === "kura" || kind === "guard" || kind === "archer");
+            this.centerCameraOn(matches[0].x, matches[0].y);
+        }
+
+        selectAllForces() {
+            this.audio.init();
+            this.selectedIds = this.units.map((u) => u.id);
+            this.audio.sfxSelect(false);
+        }
+
+        centerCameraOn(wx, wy) {
+            this.camX = Math.max(0, Math.min(WORLD_W - VIEW_W, wx - VIEW_W * 0.5));
+            this.camY = Math.max(0, Math.min(WORLD_H - PLAY_H, wy - PLAY_H * 0.5));
+        }
+
+        setAttackMoveMode(enabled) {
+            this.attackMoveMode = Boolean(enabled);
+            const btnCmd = document.getElementById("btn-mode-cmd");
+            const btnAtk = document.getElementById("btn-mode-atk");
+            if (btnCmd) btnCmd.classList.toggle("active", !this.attackMoveMode);
+            if (btnAtk) btnAtk.classList.toggle("active", this.attackMoveMode);
+        }
+
+        issueStop() {
+            this.audio.init();
+            for (const u of this.getSelectedUnits()) {
+                u.order = "idle";
+                u.holdPos = false;
+                u.patrolPoints = null;
+                u.targetEntityId = null;
+                u.targetNodeId = null;
+            }
+            this.audio.sfxOrder(false);
+        }
+
+        issueHold() {
+            this.audio.init();
+            for (const u of this.getSelectedUnits()) {
+                u.order = "hold";
+                u.holdPos = true;
+                u.patrolPoints = null;
+                u.targetEntityId = null;
+                u.targetNodeId = null;
+            }
+            this.audio.sfxOrder(false);
+        }
+
+        orderMove(unit, wx, wy, attackMove = false) {
+            unit.order = attackMove ? "attack_move" : "move";
+            unit.holdPos = false;
+            unit.patrolPoints = null;
+            unit.targetX = Math.max(16, Math.min(WORLD_W - 16, wx));
+            unit.targetY = Math.max(24, Math.min(WORLD_H - 16, wy));
+            unit.targetEntityId = null;
+            unit.targetNodeId = null;
+        }
+
+        orderAttackTarget(unit, enemy) {
+            unit.order = "attack_target";
+            unit.holdPos = false;
+            unit.patrolPoints = null;
+            unit.targetEntityId = enemy.id;
+            unit.targetX = enemy.x;
+            unit.targetY = enemy.y;
+            unit.targetNodeId = null;
+        }
+
+        orderHarvest(unit, node) {
+            if (unit.kind !== "wisp") {
+                this.orderMove(unit, node.x, node.y, false);
+                return;
+            }
+            unit.order = "harvest";
+            unit.holdPos = false;
+            unit.patrolPoints = null;
+            unit.targetNodeId = node.id;
+            unit.targetEntityId = null;
+            unit.targetX = node.x;
+            unit.targetY = node.y;
+        }
+
+        issueSmartOrderAtWorld(wx, wy, forceAttackMove = false) {
+            const sel = this.getSelectedUnits();
+            if (sel.length === 0) return;
+
+            const useAtkMove = forceAttackMove || this.attackMoveMode;
+            const clickedEnemy = this.enemies.find((e) => Math.hypot(e.x - wx, e.y - wy) <= e.r + 10);
+            const clickedNode = this.nodes.find((n) => n.amount > 0 && Math.hypot(n.x - wx, n.y - wy) <= 18);
+
+            if (clickedEnemy && !useAtkMove) {
+                for (const u of sel) {
+                    this.orderAttackTarget(u, clickedEnemy);
+                }
+                this.addRing(clickedEnemy.x, clickedEnemy.y, 14, "#fb7185");
+                this.audio.sfxOrder(true);
+                return;
+            }
+
+            if (clickedNode && !useAtkMove) {
+                for (const u of sel) {
+                    this.orderHarvest(u, clickedNode);
+                }
+                this.addRing(clickedNode.x, clickedNode.y, 14, "#c084fc");
+                this.audio.sfxOrder(false);
+                return;
+            }
+
+            const cols = Math.max(1, Math.ceil(Math.sqrt(sel.length)));
+            sel.forEach((u, idx) => {
+                const gx = (idx % cols) - (cols - 1) * 0.5;
+                const gy = Math.floor(idx / cols) - (Math.ceil(sel.length / cols) - 1) * 0.5;
+                this.orderMove(u, wx + gx * 22, wy + gy * 22, useAtkMove);
+            });
+
+            this.addRing(wx, wy, 12, useAtkMove ? "#fb7185" : "#4ade80");
+            this.audio.sfxOrder(useAtkMove);
+        }
+
+        // Priority-aware unit picking so Dark Elves, Elf Archers & Heroes take priority over nearby Wisps
+        pickFriendlyAtWorld(wx, wy) {
+            const priorityRank = { kura: 4, aria: 3, guard: 2.3, archer: 2.1, wisp: 1 };
+            let best = null;
+            let bestScore = -Infinity;
+
+            for (const u of this.units) {
+                const pad = (u.kind === "guard" || u.kind === "archer") ? 9 : (u.isHero ? 8 : 3);
+                const d = Math.hypot(u.x - wx, u.y - wy);
+                if (d <= u.r + pad) {
+                    const rank = priorityRank[u.kind] || 1;
+                    const score = rank * 100 - d * 1.4;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        best = u;
+                    }
+                }
+            }
+            return best;
+        }
+
+        // Dedicated Aria Long-Range Starlance Snipe (up to 215px)
+        castAriaStarlanceSnipe() {
+            this.audio.init();
+            if (this.phase !== "playing") return;
+            const aria = this.units.find((u) => u.kind === "aria");
+            if (!aria) return;
+            if ((aria.snipeCd || 0) > 0) {
+                this.addFloatingText(aria.x, aria.y - 14, `LANCE CD ${aria.snipeCd.toFixed(1)}S`, "#67e8f9");
+                return;
+            }
+            const target = this.findNearestEnemy(aria.x, aria.y, aria.snipeRange) || this.enemies[0];
+            if (!target) {
+                this.addFloatingText(aria.x, aria.y - 14, "NO TARGET", "#cbd5e1");
+                return;
+            }
+            aria.snipeCd = 1.65;
+            if (Math.abs(target.x - aria.x) > 1) aria.facing = target.x < aria.x ? -1 : 1;
+            const ang = Math.atan2(target.y - aria.y, target.x - aria.x);
+            this.projectiles.push({
+                fromPlayer: true,
+                x: aria.x + Math.cos(ang) * 9,
+                y: aria.y + Math.sin(ang) * 9,
+                vx: Math.cos(ang) * 320,
+                vy: Math.sin(ang) * 320,
+                dmg: aria.snipeDmg,
+                color: "#22d3ee",
+                core: "#ffffff",
+                life: 1.0
+            });
+            this.audio.sfxAttack(false, true);
+            this.addRing(aria.x, aria.y, 16, "#22d3ee");
+            this.addFloatingText(aria.x, aria.y - 15, "STARLANCE!", "#67e8f9");
+        }
+
+        // Hero abilities: Q = Skill 1, W = Skill 2, E = Skill 3, R = Skill 4
+        castHeroSkill(slot) {
+            this.audio.init();
+            const sel = this.getSelectedUnits();
+            const heroesInSel = sel.filter((u) => u.isHero);
+            const casters = heroesInSel.length > 0
+                ? heroesInSel
+                : this.units.filter((u) => u.isHero);
+
+            for (const h of casters) {
+                if (h.kind === "aria") {
+                    if (slot === 1 && h.cd1 <= 0 && h.mana >= 20) {
+                        // Q: Starlight Heal Pulse
+                        h.mana -= 20;
+                        h.cd1 = h.cd1Max;
+                        this.audio.sfxSkill1();
+                        this.addRing(h.x, h.y, 74, "#22d3ee");
+                        this.addBurst(h.x, h.y, "#67e8f9", 14);
+                        this.addFloatingText(h.x, h.y - 12, "STARLIGHT HEAL", "#67e8f9");
+                        for (const ally of this.units) {
+                            if (Math.hypot(ally.x - h.x, ally.y - h.y) <= 80) {
+                                ally.hp = Math.min(ally.maxHp, ally.hp + 62);
+                                ally.buffTimer = Math.max(ally.buffTimer || 0, 3.0);
+                                this.addBurst(ally.x, ally.y, "#4ade80", 5);
+                            }
+                        }
+                    } else if (slot === 2 && h.cd2 <= 0 && h.mana >= 30) {
+                        // W: Idol Starlight Nova
+                        h.mana -= 30;
+                        h.cd2 = h.cd2Max;
+                        this.audio.sfxSkill2();
+                        this.addRing(h.x, h.y, 90, "#c084fc");
+                        this.addBurst(h.x, h.y, "#f472b6", 18);
+                        this.addFloatingText(h.x, h.y - 12, "IDOL NOVA", "#f472b6");
+                        for (let i = this.enemies.length - 1; i >= 0; i--) {
+                            const en = this.enemies[i];
+                            if (Math.hypot(en.x - h.x, en.y - h.y) <= 94) {
+                                en.speed = Math.max(14, en.speed * 0.72);
+                                this.damageEnemy(i, 46 + this.atkUpgrades * 8, en.x, en.y);
+                            }
+                        }
+                    } else if (slot === 3 && h.cd3 <= 0 && h.mana >= 25) {
+                        // E: Aegis Ward
+                        h.mana -= 25;
+                        h.cd3 = h.cd3Max;
+                        this.audio.sfxSkill3();
+                        this.addRing(h.x, h.y, 76, "#4ade80");
+                        this.addFloatingText(h.x, h.y - 12, "AEGIS WARD", "#86efac");
+                        for (const ally of this.units) {
+                            if (Math.hypot(ally.x - h.x, ally.y - h.y) <= 85 || ally.isHero) {
+                                ally.shield = (ally.shield || 0) + 60;
+                                ally.wardTimer = 4.5;
+                                ally.armor += 1;
+                                this.addBurst(ally.x, ally.y, "#4ade80", 6);
+                            }
+                        }
+                    } else if (slot === 4 && h.cd4 <= 0 && h.mana >= 45) {
+                        // R: Starfall Barrage
+                        h.mana -= 45;
+                        h.cd4 = h.cd4Max;
+                        this.audio.sfxSkill4();
+                        this.addRing(h.x, h.y, 88, "#facc15");
+                        this.addFloatingText(h.x, h.y - 14, "STARFALL BARRAGE!", "#fde047");
+                        const count = 8;
+                        for (let s = 0; s < count; s++) {
+                            const ang = (Math.PI * 2 * s) / count;
+                            this.projectiles.push({
+                                fromPlayer: true,
+                                x: h.x + Math.cos(ang) * 8,
+                                y: h.y + Math.sin(ang) * 8,
+                                vx: Math.cos(ang) * 215,
+                                vy: Math.sin(ang) * 215,
+                                dmg: Math.round(h.atk * 1.35) + this.atkUpgrades * 5,
+                                color: "#facc15",
+                                core: "#67e8f9",
+                                life: 0.9
+                            });
+                        }
+                    }
+                } else if (h.kind === "kura") {
+                    if (slot === 1 && h.cd1 <= 0 && h.mana >= 20) {
+                        // Q: Riff Shockwave
+                        h.mana -= 20;
+                        h.cd1 = h.cd1Max;
+                        this.audio.sfxSkill1();
+                        const tx = h.x + h.facing * 48;
+                        const ty = h.y;
+                        this.addRing(tx, ty, 58, "#facc15");
+                        this.addBurst(tx, ty, "#fb7185", 14);
+                        this.addFloatingText(h.x, h.y - 12, "RIFF SHOCKWAVE", "#facc15");
+                        for (let i = this.enemies.length - 1; i >= 0; i--) {
+                            const en = this.enemies[i];
+                            if (Math.hypot(en.x - tx, en.y - ty) <= 64) {
+                                en.x = Math.min(WORLD_W - 18, en.x + h.facing * 14);
+                                this.damageEnemy(i, 50 + this.atkUpgrades * 9, en.x, en.y);
+                            }
+                        }
+                    } else if (slot === 2 && h.cd2 <= 0 && h.mana >= 30) {
+                        // W: Rocker Fury Cleave
+                        h.mana -= 30;
+                        h.cd2 = h.cd2Max;
+                        this.audio.sfxSkill2();
+                        this.addRing(h.x, h.y, 68, "#fb7185");
+                        this.addBurst(h.x, h.y, "#facc15", 18);
+                        this.addFloatingText(h.x, h.y - 12, "FURY CLEAVE", "#fb7185");
+                        h.hp = Math.min(h.maxHp, h.hp + 38);
+                        for (let i = this.enemies.length - 1; i >= 0; i--) {
+                            const en = this.enemies[i];
+                            if (Math.hypot(en.x - h.x, en.y - h.y) <= 72) {
+                                en.cooldown = Math.max(en.cooldown, 0.85);
+                                this.damageEnemy(i, 62 + this.atkUpgrades * 10, en.x, en.y);
+                            }
+                        }
+                    } else if (slot === 3 && h.cd3 <= 0 && h.mana >= 25) {
+                        // E: Riot Guard
+                        h.mana -= 25;
+                        h.cd3 = h.cd3Max;
+                        this.audio.sfxSkill3();
+                        h.shield = (h.shield || 0) + 75;
+                        h.wardTimer = 4.5;
+                        h.buffTimer = Math.max(h.buffTimer || 0, 3.5);
+                        this.addRing(h.x, h.y, 64, "#facc15");
+                        this.addBurst(h.x, h.y, "#fde047", 12);
+                        this.addFloatingText(h.x, h.y - 12, "RIOT GUARD", "#fde047");
+                    } else if (slot === 4 && h.cd4 <= 0 && h.mana >= 45) {
+                        // R: Power Chord Slam
+                        h.mana -= 45;
+                        h.cd4 = h.cd4Max;
+                        this.audio.sfxSkill4();
+                        h.x = Math.max(18, Math.min(WORLD_W - 18, h.x + h.facing * 36));
+                        h.buffTimer = 5.0;
+                        this.addRing(h.x, h.y, 94, "#fb7185");
+                        this.addBurst(h.x, h.y, "#fde047", 20);
+                        this.addFloatingText(h.x, h.y - 14, "POWER CHORD SLAM!", "#f472b6");
+                        for (let i = this.enemies.length - 1; i >= 0; i--) {
+                            const en = this.enemies[i];
+                            if (Math.hypot(en.x - h.x, en.y - h.y) <= 96) {
+                                en.cooldown = Math.max(en.cooldown, 0.9);
+                                this.damageEnemy(i, 70 + this.atkUpgrades * 11, en.x, en.y);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        trainUnit(kind) {
+            this.audio.init();
+            if (this.phase !== "playing") return;
+            const cost = kind === "wisp" ? 35 : (kind === "archer" ? 50 : 60);
+            if (this.crystals < cost) {
+                this.addFloatingText(this.base.x, this.base.y - 24, `NEED ${cost} CRYSTAL`, "#fb7185");
+                return;
+            }
+            this.crystals -= cost;
+            const ang = Math.random() * Math.PI * 2;
+            const sx = this.base.x + Math.cos(ang) * 32;
+            const sy = this.base.y + Math.sin(ang) * 32;
+            const unit = this.createUnit(kind, sx, sy);
+            this.audio.sfxTrain();
+            this.addBurst(sx, sy, kind === "wisp" ? "#22d3ee" : (kind === "archer" ? "#4ade80" : "#c084fc"), 10);
+
+            if (kind === "wisp") {
+                const activeNode = this.nodes.find((n) => n.amount > 0);
+                if (activeNode) this.orderHarvest(unit, activeNode);
+                this.addFloatingText(sx, sy - 10, "+CRYSTAL WISP", "#22d3ee");
+            } else if (kind === "archer") {
+                const slot = this.units.filter((u) => u.kind === "archer" || u.kind === "guard").length;
+                this.assignForwardGuardPatrol(unit, slot);
+                this.addFloatingText(sx, sy - 10, "+ELF ARCHER", "#86efac");
+            } else {
+                const guardCount = this.units.filter((u) => u.kind === "guard" || u.kind === "archer").length;
+                this.assignForwardGuardPatrol(unit, guardCount);
+                this.addFloatingText(sx, sy - 10, "+DARK ELF", "#e879f9");
+            }
+        }
+
+        upgradeTech(type) {
+            this.audio.init();
+            if (this.phase !== "playing") return;
+            const cost = 80;
+            if (this.crystals < cost) {
+                this.addFloatingText(this.base.x, this.base.y - 24, `NEED ${cost} CRYSTAL`, "#fb7185");
+                return;
+            }
+            this.crystals -= cost;
+            this.audio.sfxTrain();
+
+            if (type === "atk") {
+                this.atkUpgrades++;
+                for (const u of this.units) {
+                    u.atk += u.isHero ? 5 : 3;
+                    if (u.snipeDmg) u.snipeDmg += 6;
+                }
+                this.addRing(this.base.x, this.base.y, 44, "#f472b6");
+                this.addFloatingText(this.base.x, this.base.y - 22, `ATK LV.${this.atkUpgrades}`, "#f472b6");
+            } else {
+                this.armUpgrades++;
+                for (const u of this.units) {
+                    u.armor += 1;
+                    const hpGain = u.isHero ? 45 : 25;
+                    u.maxHp += hpGain;
+                    u.hp = Math.min(u.maxHp, u.hp + hpGain);
+                }
+                this.base.maxHp += 140;
+                this.base.hp = Math.min(this.base.maxHp, this.base.hp + 140);
+                this.addRing(this.base.x, this.base.y, 44, "#4ade80");
+                this.addFloatingText(this.base.x, this.base.y - 22, `ARMOR LV.${this.armUpgrades}`, "#4ade80");
+            }
+        }
+
+        // ====================================================================
+        // 5. INPUT BINDINGS (PC MOUSE + HOTKEYS & TOUCHSCREEN COMMANDS)
+        // ====================================================================
+        screenToCanvas(clientX, clientY) {
+            const rect = this.canvas.getBoundingClientRect();
+            return {
+                x: ((clientX - rect.left) / Math.max(1, rect.width)) * VIEW_W,
+                y: ((clientY - rect.top) / Math.max(1, rect.height)) * VIEW_H
+            };
+        }
+
+        minimapToWorld(sx, sy) {
+            const mmX = VIEW_W - 76;
+            const mmY = VIEW_H - HUD_H + 5;
+            const mmW = 68;
+            const mmH = 34;
+            if (sx >= mmX && sx <= mmX + mmW && sy >= mmY && sy <= mmY + mmH) {
+                const rx = (sx - mmX) / mmW;
+                const ry = (sy - mmY) / mmH;
+                return { x: rx * WORLD_W, y: ry * WORLD_H };
+            }
+            return null;
+        }
+
+        bindEvents() {
+            window.addEventListener("resize", () => this.resizeViewport());
+
+            window.addEventListener("keydown", (e) => {
+                if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(e.code)) {
+                    e.preventDefault();
+                }
+                if (!this.keys[e.code]) this.justPressed[e.code] = true;
+                this.keys[e.code] = true;
+            });
+
+            window.addEventListener("keyup", (e) => {
+                this.keys[e.code] = false;
+            });
+
+            this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+            this.canvas.addEventListener("pointerdown", (e) => {
+                this.audio.init();
+                const pt = this.screenToCanvas(e.clientX, e.clientY);
+
+                if (this.phase !== "playing") {
+                    this.startNewGame();
+                    return;
+                }
+
+                const mmWorld = this.minimapToWorld(pt.x, pt.y);
+                if (mmWorld) {
+                    if (e.button === 2) {
+                        this.issueSmartOrderAtWorld(mmWorld.x, mmWorld.y, false);
+                    } else {
+                        this.centerCameraOn(mmWorld.x, mmWorld.y);
+                    }
+                    return;
+                }
+
+                if (pt.y >= PLAY_H) return;
+
+                if (e.button === 2) {
+                    const wx = this.camX + pt.x;
+                    const wy = this.camY + pt.y;
+                    this.issueSmartOrderAtWorld(wx, wy, false);
+                    this.rightDragPan.active = true;
+                    this.rightDragPan.lastX = pt.x;
+                    this.rightDragPan.lastY = pt.y;
+                    return;
+                }
+
+                this.dragSelect.active = true;
+                this.dragSelect.startScreenX = pt.x;
+                this.dragSelect.startScreenY = pt.y;
+                this.dragSelect.curScreenX = pt.x;
+                this.dragSelect.curScreenY = pt.y;
+                this.dragSelect.moved = false;
+            });
+
+            this.canvas.addEventListener("pointermove", (e) => {
+                const pt = this.screenToCanvas(e.clientX, e.clientY);
+                if (this.rightDragPan.active) {
+                    this.camX = Math.max(0, Math.min(WORLD_W - VIEW_W, this.camX - (pt.x - this.rightDragPan.lastX)));
+                    this.camY = Math.max(0, Math.min(WORLD_H - PLAY_H, this.camY - (pt.y - this.rightDragPan.lastY)));
+                    this.rightDragPan.lastX = pt.x;
+                    this.rightDragPan.lastY = pt.y;
+                    return;
+                }
+                if (this.dragSelect.active) {
+                    this.dragSelect.curScreenX = pt.x;
+                    this.dragSelect.curScreenY = Math.min(PLAY_H, pt.y);
+                    if (Math.hypot(pt.x - this.dragSelect.startScreenX, pt.y - this.dragSelect.startScreenY) > 6) {
+                        this.dragSelect.moved = true;
+                    }
+                }
+            });
+
+            const finishPointer = (e) => {
+                this.rightDragPan.active = false;
+                if (!this.dragSelect.active) return;
+                this.dragSelect.active = false;
+
+                const pt = this.screenToCanvas(e.clientX, e.clientY);
+                const endX = pt.x;
+                const endY = Math.min(PLAY_H, pt.y);
+
+                if (this.dragSelect.moved) {
+                    const minX = this.camX + Math.min(this.dragSelect.startScreenX, endX);
+                    const maxX = this.camX + Math.max(this.dragSelect.startScreenX, endX);
+                    const minY = this.camY + Math.min(this.dragSelect.startScreenY, endY);
+                    const maxY = this.camY + Math.max(this.dragSelect.startScreenY, endY);
+
+                    const boxed = this.units.filter((u) => u.x >= minX && u.x <= maxX && u.y >= minY && u.y <= maxY);
+                    if (boxed.length > 0) {
+                        const nonWisps = boxed.filter((u) => u.kind !== "wisp");
+                        this.selectedIds = (nonWisps.length > 0 ? nonWisps : boxed).map((u) => u.id);
+                        this.audio.sfxSelect(boxed[0].kind === "kura" || boxed[0].kind === "guard" || boxed[0].kind === "archer");
+                    }
+                    return;
+                }
+
+                const wx = this.camX + endX;
+                const wy = this.camY + endY;
+                const hitFriendly = this.pickFriendlyAtWorld(wx, wy);
+
+                if (hitFriendly && !this.attackMoveMode) {
+                    this.selectedIds = [hitFriendly.id];
+                    this.audio.sfxSelect(hitFriendly.kind === "kura" || hitFriendly.kind === "guard" || hitFriendly.kind === "archer");
+                    return;
+                }
+
+                if (this.getSelectedUnits().length > 0) {
+                    this.issueSmartOrderAtWorld(wx, wy, this.attackMoveMode);
+                    if (this.attackMoveMode) {
+                        this.setAttackMoveMode(false);
+                    }
+                }
+            };
+
+            this.canvas.addEventListener("pointerup", finishPointer);
+            this.canvas.addEventListener("pointercancel", finishPointer);
+
+            // Toolbar buttons
+            document.getElementById("btn-sel-aria").addEventListener("click", () => this.selectByKind("aria"));
+            document.getElementById("btn-sel-kura").addEventListener("click", () => this.selectByKind("kura"));
+            document.getElementById("btn-sel-all").addEventListener("click", () => this.selectAllForces());
+            document.getElementById("btn-sel-guard").addEventListener("click", () => this.selectByKind("guard"));
+            document.getElementById("btn-mode-cmd").addEventListener("click", () => {
+                this.audio.init();
+                this.setAttackMoveMode(false);
+            });
+            document.getElementById("btn-mode-atk").addEventListener("click", () => {
+                this.audio.init();
+                this.setAttackMoveMode(!this.attackMoveMode);
+            });
+            document.getElementById("btn-aria-snipe").addEventListener("click", () => this.castAriaStarlanceSnipe());
+            document.getElementById("btn-order-stop").addEventListener("click", () => this.issueStop());
+            document.getElementById("btn-order-hold").addEventListener("click", () => this.issueHold());
+            document.getElementById("btn-spell-q").addEventListener("click", () => this.castHeroSkill(1));
+            document.getElementById("btn-spell-w").addEventListener("click", () => this.castHeroSkill(2));
+            document.getElementById("btn-spell-e").addEventListener("click", () => this.castHeroSkill(3));
+            document.getElementById("btn-spell-r").addEventListener("click", () => this.castHeroSkill(4));
+            document.getElementById("btn-cam-center").addEventListener("click", () => {
+                this.audio.init();
+                const sel = this.getSelectedUnits()[0] || this.units.find((u) => u.isHero) || this.base;
+                this.centerCameraOn(sel.x, sel.y);
+            });
+            document.getElementById("btn-cam-pan").addEventListener("click", () => {
+                this.audio.init();
+                this.panPadVisible = !this.panPadVisible;
+                const pad = document.getElementById("touch-pan-pad");
+                const btn = document.getElementById("btn-cam-pan");
+                if (pad) pad.classList.toggle("visible", this.panPadVisible);
+                if (btn) btn.classList.toggle("active", this.panPadVisible);
+            });
+            document.getElementById("btn-train-wisp").addEventListener("click", () => this.trainUnit("wisp"));
+            document.getElementById("btn-train-archer").addEventListener("click", () => this.trainUnit("archer"));
+            document.getElementById("btn-train-guard").addEventListener("click", () => this.trainUnit("guard"));
+            document.getElementById("btn-upg-atk").addEventListener("click", () => this.upgradeTech("atk"));
+            document.getElementById("btn-upg-arm").addEventListener("click", () => this.upgradeTech("arm"));
+            document.getElementById("btn-audio-tune").addEventListener("click", () => {
+                this.audio.init();
+                this.audio.nextTrack();
+            });
+            document.getElementById("btn-audio-mute").addEventListener("click", () => {
+                this.audio.init();
+                this.audio.toggleMute();
+                const btn = document.getElementById("btn-audio-mute");
+                btn.textContent = this.audio.muted ? "MUTE" : "BGM";
+                btn.classList.toggle("cmd-btn-muted", this.audio.muted);
+                btn.classList.toggle("cmd-btn-green", !this.audio.muted);
+            });
+            document.getElementById("btn-start-restart").addEventListener("click", () => this.startNewGame());
+
+            // Touch pan pad bindings
+            document.querySelectorAll("#touch-pan-pad .pan-btn").forEach((btn) => {
+                const dir = btn.getAttribute("data-dir");
+                const startPan = (ev) => {
+                    ev.preventDefault();
+                    this.audio.init();
+                    if (dir === "center") {
+                        const sel = this.getSelectedUnits()[0] || this.units.find((u) => u.isHero) || this.base;
+                        this.centerCameraOn(sel.x, sel.y);
+                        return;
+                    }
+                    this.panPadDir = dir;
+                    btn.classList.add("pressed");
+                };
+                const endPan = () => {
+                    if (this.panPadDir === dir) this.panPadDir = null;
+                    btn.classList.remove("pressed");
+                };
+                btn.addEventListener("pointerdown", startPan);
+                btn.addEventListener("pointerup", endPan);
+                btn.addEventListener("pointercancel", endPan);
+                btn.addEventListener("pointerleave", endPan);
+            });
+        }
+
+        consumeKey(code) {
+            if (this.justPressed[code]) {
+                this.justPressed[code] = false;
+                return true;
+            }
+            return false;
+        }
+
+        // ====================================================================
+        // 6. SIMULATION UPDATE (UNITS, HEROES, HARVESTING, COMBAT & WAVES)
+        // ====================================================================
+        damageEnemy(idx, dmg, hx, hy) {
+            const en = this.enemies[idx];
+            if (!en) return;
+            const actual = Math.max(1, dmg - en.armor);
+            en.hp -= actual;
+            en.flash = 0.12;
+            this.addBurst(hx, hy, "#fb7185", 5);
+            this.addFloatingText(en.x, en.y - 10, `-${actual}`, "#fda4af");
+
+            if (en.hp <= 0) {
+                this.enemies.splice(idx, 1);
+                this.crystals += en.reward;
+                this.score += en.reward * 10;
+                this.audio.sfxEnemyDeath();
+                this.addBurst(en.x, en.y, "#facc15", en.isBoss ? 22 : 10);
+                this.addFloatingText(en.x, en.y - 14, `+${en.reward} $PBTC`, "#facc15");
+            }
+        }
+
+        damageUnit(unit, dmg) {
+            const actual = Math.max(1, dmg - unit.armor);
+            if (unit.shield && unit.shield > 0) {
+                const absorbed = Math.min(unit.shield, actual);
+                unit.shield -= absorbed;
+                const rem = actual - absorbed;
+                if (rem <= 0) {
+                    unit.flash = 0.08;
+                    return;
+                }
+                unit.hp -= rem;
+            } else {
+                unit.hp -= actual;
+            }
+            unit.flash = 0.12;
+            if (unit.hp <= 0) {
+                this.addBurst(unit.x, unit.y, "#fb7185", 10);
+                this.selectedIds = this.selectedIds.filter((id) => id !== unit.id);
+                const idx = this.units.indexOf(unit);
+                if (idx >= 0) this.units.splice(idx, 1);
+            }
+        }
+
+        damageBase(dmg) {
+            this.base.hp = Math.max(0, this.base.hp - dmg);
+            this.base.flash = 0.14;
+            if (this.base.hp <= 0 && this.phase === "playing") {
+                this.phase = "defeat";
+                this.showBanner("SANCTUARY FALLEN — FUD PREVAILED", 4.0);
+            }
+        }
+
+        moveToward(ent, tx, ty, speed, dt) {
+            const dx = tx - ent.x;
+            const dy = ty - ent.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 1.5) return true;
+            const step = Math.min(dist, speed * dt);
+            ent.x = Math.max(16, Math.min(WORLD_W - 16, ent.x + (dx / dist) * step));
+            ent.y = Math.max(24, Math.min(WORLD_H - 16, ent.y + (dy / dist) * step));
+            if (Math.abs(dx) > 1) ent.facing = dx < 0 ? -1 : 1;
+            ent.walkPhase += dt * 13;
+            return dist <= step + 1.5;
+        }
+
+        findNearestEnemy(x, y, maxRange = 9999) {
+            let best = null;
+            let bestDist = maxRange;
+            for (const en of this.enemies) {
+                const d = Math.hypot(en.x - x, en.y - y);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = en;
+                }
+            }
+            return best;
+        }
+
+        findRivalEnemy(enemy, maxRange = 165) {
+            let best = null;
+            let bestDist = maxRange;
+            for (const other of this.enemies) {
+                if (other.id === enemy.id || other.faction === enemy.faction) continue;
+                const d = Math.hypot(other.x - enemy.x, other.y - enemy.y);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = other;
+                }
+            }
+            return best;
+        }
+
+        performUnitAttack(u, en) {
+            const hasteMult = (u.buffTimer && u.buffTimer > 0) ? 0.72 : 1.0;
+            u.cooldown = u.attackCdMax * hasteMult;
+            if (Math.abs(en.x - u.x) > 1) u.facing = en.x < u.x ? -1 : 1;
+            const idx = this.enemies.indexOf(en);
+            if (idx < 0) return;
+
+            const dmgBoost = (u.buffTimer && u.buffTimer > 0) ? Math.round(u.atk * 1.25) : u.atk;
+
+            if (u.kind === "aria") {
+                const dist = Math.hypot(en.x - u.x, en.y - u.y);
+                const useSnipe = dist > u.range && dist <= u.snipeRange && (u.snipeCd || 0) <= 0;
+                if (useSnipe) {
+                    u.snipeCd = 1.65;
+                    this.audio.sfxAttack(false, true);
+                    const ang = Math.atan2(en.y - u.y, en.x - u.x);
+                    this.projectiles.push({
+                        fromPlayer: true,
+                        x: u.x + Math.cos(ang) * 8,
+                        y: u.y + Math.sin(ang) * 8,
+                        vx: Math.cos(ang) * 320,
+                        vy: Math.sin(ang) * 320,
+                        dmg: u.snipeDmg,
+                        color: "#22d3ee",
+                        core: "#ffffff",
+                        life: 0.95
+                    });
+                } else {
+                    this.audio.sfxAttack(false, false);
+                    const ang = Math.atan2(en.y - u.y, en.x - u.x);
+                    this.projectiles.push({
+                        fromPlayer: true,
+                        x: u.x + Math.cos(ang) * 7,
+                        y: u.y + Math.sin(ang) * 7,
+                        vx: Math.cos(ang) * 205,
+                        vy: Math.sin(ang) * 205,
+                        dmg: dmgBoost,
+                        color: "#22d3ee",
+                        core: "#f5d0fe",
+                        life: 0.85
+                    });
+                }
+            } else if (u.kind === "kura") {
+                this.audio.sfxAttack(true, false);
+                this.addRing(u.x + u.facing * 12, u.y, 26, "#fb7185");
+                for (let i = this.enemies.length - 1; i >= 0; i--) {
+                    const target = this.enemies[i];
+                    if (Math.hypot(target.x - u.x, target.y - u.y) <= u.range + target.r + 7) {
+                        this.damageEnemy(i, dmgBoost, target.x, target.y);
+                    }
+                }
+            } else if (u.kind === "archer") {
+                // Elf Archer bow draw animation & crisp arrow projectile
+                u.attackAnimMax = 0.22;
+                u.attackAnim = u.attackAnimMax;
+                u.attackAngle = Math.atan2(en.y - u.y, en.x - u.x);
+                this.audio.sfxAttack(false, false);
+                const ang = u.attackAngle;
+                this.projectiles.push({
+                    fromPlayer: true,
+                    isArrow: true,
+                    angle: ang,
+                    x: u.x + Math.cos(ang) * 7,
+                    y: u.y + Math.sin(ang) * 7,
+                    vx: Math.cos(ang) * 235,
+                    vy: Math.sin(ang) * 235,
+                    dmg: dmgBoost,
+                    color: "#4ade80",
+                    core: "#fef08a",
+                    life: 0.85
+                });
+            } else if (u.kind === "guard") {
+                // Dark Elf soldier blade lunge, slash arc & impact sparks toward target
+                u.attackAnimMax = 0.22;
+                u.attackAnim = u.attackAnimMax;
+                u.attackAngle = Math.atan2(en.y - u.y, en.x - u.x);
+                this.audio.sfxAttack(false, false);
+                this.addBurst(en.x, en.y, "#e879f9", 6);
+                this.damageEnemy(idx, dmgBoost, en.x, en.y);
+            } else {
+                this.audio.sfxAttack(false, false);
+                this.damageEnemy(idx, dmgBoost, en.x, en.y);
+            }
+        }
+
+        update(dt) {
+            if (this.bannerTimer > 0) this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+            if (this.base.flash > 0) this.base.flash = Math.max(0, this.base.flash - dt);
+
+            for (const n of this.nodes) {
+                n.pulse += dt * 3.2;
+            }
+
+            if (this.consumeKey("Enter") && this.phase !== "playing") {
+                this.startNewGame();
+                return;
+            }
+            if (this.consumeKey("KeyM")) {
+                this.audio.init();
+                this.audio.toggleMute();
+            }
+            if (this.consumeKey("KeyN")) {
+                this.audio.init();
+                this.audio.nextTrack();
+            }
+            if (this.consumeKey("Digit1")) this.selectByKind("aria");
+            if (this.consumeKey("Digit2")) this.selectByKind("kura");
+            if (this.consumeKey("Digit3")) this.selectAllForces();
+            if (this.consumeKey("Digit4")) this.selectByKind("guard");
+            if (this.consumeKey("KeyQ")) this.castHeroSkill(1);
+            if (this.consumeKey("KeyW")) this.castHeroSkill(2);
+            if (this.consumeKey("KeyE")) this.castHeroSkill(3);
+            if (this.consumeKey("KeyR")) this.castHeroSkill(4);
+            if (this.consumeKey("KeyL")) this.castAriaStarlanceSnipe();
+            if (this.consumeKey("KeyA") || this.consumeKey("KeyX")) {
+                this.audio.init();
+                this.setAttackMoveMode(!this.attackMoveMode);
+            }
+            if (this.consumeKey("KeyS") || this.consumeKey("KeyZ")) this.issueStop();
+            if (this.consumeKey("KeyH")) this.issueHold();
+            if (this.consumeKey("KeyF")) this.trainUnit("wisp");
+            if (this.consumeKey("KeyV")) this.trainUnit("archer");
+            if (this.consumeKey("KeyG")) this.trainUnit("guard");
+            if (this.consumeKey("KeyT")) this.upgradeTech("atk");
+            if (this.consumeKey("KeyY")) this.upgradeTech("arm");
+            if (this.consumeKey("Space")) {
+                this.audio.init();
+                const sel = this.getSelectedUnits()[0] || this.units.find((u) => u.isHero) || this.base;
+                this.centerCameraOn(sel.x, sel.y);
+            }
+
+            // Camera panning via Arrow keys or touch pan pad
+            let panX = 0;
+            let panY = 0;
+            if (this.keys["ArrowLeft"] || this.panPadDir === "left") panX -= 1;
+            if (this.keys["ArrowRight"] || this.panPadDir === "right") panX += 1;
+            if (this.keys["ArrowUp"] || this.panPadDir === "up") panY -= 1;
+            if (this.keys["ArrowDown"] || this.panPadDir === "down") panY += 1;
+
+            if (panX !== 0 || panY !== 0) {
+                const len = Math.hypot(panX, panY) || 1;
+                const panSpeed = 220 * dt;
+                this.camX = Math.max(0, Math.min(WORLD_W - VIEW_W, this.camX + (panX / len) * panSpeed));
+                this.camY = Math.max(0, Math.min(WORLD_H - PLAY_H, this.camY + (panY / len) * panSpeed));
+            }
+
+            if (this.phase !== "playing") return;
+
+            // Wave spawner & early FUD Whale encounter + 60s pass / 10s cooldown cycle
+            if (!this.earlyWhaleSpawned) {
+                this.earlyWhaleTimer -= dt;
+                if (this.earlyWhaleTimer <= 0) {
+                    this.earlyWhaleSpawned = true;
+                    this.spawnEarlyWhaleRaid();
+                }
+            }
+
+            const activeBoss = this.enemies.find((e) => e.isBoss);
+            if (activeBoss) {
+                this.whaleCycleState = "active_pass";
+                activeBoss.passTimer = Math.max(0, (activeBoss.passTimer || 60.0) - dt);
+                this.whaleCycleTimer = activeBoss.passTimer;
+                if (activeBoss.passTimer <= 0) {
+                    const bIdx = this.enemies.indexOf(activeBoss);
+                    if (bIdx >= 0) this.enemies.splice(bIdx, 1);
+                    this.whaleCycleState = "cooldown";
+                    this.whaleCycleTimer = 10.0;
+                    this.addFloatingText(activeBoss.x, activeBoss.y - 16, "WHALE DIVED (10S CD)", "#38bdf8");
+                }
+            } else if (this.whaleCycleState === "cooldown") {
+                this.whaleCycleTimer -= dt;
+                if (this.whaleCycleTimer <= 0) {
+                    this.whaleCycleState = "active_pass";
+                    this.whaleCycleTimer = 60.0;
+                    const bossY = 250;
+                    const bossX = Math.min(WORLD_W - 110, this.base.x + 340);
+                    const boss = this.createEnemy("boss", bossX, bossY, Math.max(1, this.wave), this.wave >= this.maxWaves ? "fud" : "whale_wave");
+                    this.addFloatingText(bossX, bossY - 22, boss.isFinalBoss ? "RED FINAL WHALE SURFACED!" : "FUD WHALE SURFACED!", boss.isFinalBoss ? "#ef4444" : "#38bdf8");
+                    this.audio.sfxWaveAlert();
+                }
+            }
+
+            this.waveTimer -= dt;
+            if (this.waveTimer <= 0) {
+                if (this.wave < this.maxWaves) {
+                    this.wave++;
+                    this.waveTimer = 14.0;
+                    this.spawnFudPack(this.wave, false);
+                } else if (this.enemies.length === 0) {
+                    this.phase = "victory";
+                    this.score += 1000;
+                    this.showBanner("VICTORY! FUD DEFEATED — SOLTOSHI SAVED!", 4.5);
+                    this.audio.sfxTrain();
+                } else {
+                    this.waveTimer = 6.0;
+                }
+            }
+
+            // Friendly units & heroes
+            for (const u of this.units) {
+                if (u.cooldown > 0) u.cooldown = Math.max(0, u.cooldown - dt);
+                if (u.attackAnim > 0) u.attackAnim = Math.max(0, u.attackAnim - dt);
+                if (u.snipeCd > 0) u.snipeCd = Math.max(0, u.snipeCd - dt);
+                if (u.flash > 0) u.flash = Math.max(0, u.flash - dt);
+                if (u.buffTimer > 0) u.buffTimer = Math.max(0, u.buffTimer - dt);
+                if (u.wardTimer > 0) u.wardTimer = Math.max(0, u.wardTimer - dt);
+                if (u.isHero) {
+                    u.heroAnimTime = (u.heroAnimTime || 0) + dt;
+                    u.mana = Math.min(u.maxMana, u.mana + dt * 6.5);
+                    u.cd1 = Math.max(0, u.cd1 - dt);
+                    u.cd2 = Math.max(0, u.cd2 - dt);
+                    u.cd3 = Math.max(0, u.cd3 - dt);
+                    u.cd4 = Math.max(0, u.cd4 - dt);
+                }
+
+                const effSpeed = (u.buffTimer > 0) ? u.speed * 1.25 : u.speed;
+
+                if (u.order === "harvest" && u.kind === "wisp") {
+                    if (u.carry > 0) {
+                        const arrivedBase = this.moveToward(u, this.base.x, this.base.y, effSpeed, dt);
+                        if (arrivedBase) {
+                            this.crystals += u.carry;
+                            this.score += u.carry * 4;
+                            this.audio.sfxHarvest();
+                            this.addFloatingText(this.base.x, this.base.y - 14, `+${u.carry} $PBTC`, "#c084fc");
+                            u.carry = 0;
+                        }
+                    } else {
+                        let node = this.nodes.find((n) => n.id === u.targetNodeId && n.amount > 0);
+                        if (!node) {
+                            node = this.nodes.find((n) => n.amount > 0);
+                            if (node) u.targetNodeId = node.id;
+                        }
+                        if (node) {
+                            const reached = this.moveToward(u, node.x, node.y, effSpeed, dt);
+                            if (reached) {
+                                // Slower solo mining so assigning multiple Wisps to a crystal node pays off
+                                const activeMiners = this.units.filter(
+                                    (w) => w.kind === "wisp" && w.order === "harvest" && w.carry === 0 && w.targetNodeId === node.id
+                                ).length;
+                                const teamBonus = activeMiners >= 3 ? 1.35 : (activeMiners === 2 ? 1.15 : 0.78);
+                                u.gatherTimer = (u.gatherTimer || 0) + dt * teamBonus;
+                                if (u.gatherTimer >= 1.55) {
+                                    u.gatherTimer = 0;
+                                    const loadSize = activeMiners >= 3 ? 7 : (activeMiners === 2 ? 6 : 4);
+                                    const mined = Math.min(loadSize, node.amount);
+                                    node.amount -= mined;
+                                    u.carry = mined;
+                                    this.addBurst(node.x, node.y, "#c084fc", 4);
+                                }
+                            }
+                        } else {
+                            u.order = "idle";
+                        }
+                    }
+                    continue;
+                }
+
+                if (u.order === "patrol" && Array.isArray(u.patrolPoints) && u.patrolPoints.length > 0) {
+                    const nearby = this.findNearestEnemy(u.x, u.y, u.range + 76);
+                    if (nearby) {
+                        const d = Math.hypot(nearby.x - u.x, nearby.y - u.y);
+                        const guardDistFromBase = Math.hypot(nearby.x - this.base.x, nearby.y - this.base.y);
+                        if (d <= u.range + nearby.r + 12) {
+                            if (u.cooldown <= 0) this.performUnitAttack(u, nearby);
+                        } else if (u.kind !== "guard" || guardDistFromBase <= 365) {
+                            this.moveToward(u, nearby.x, nearby.y, effSpeed, dt);
+                        }
+                        continue;
+                    }
+                    const wp = u.patrolPoints[u.patrolIndex % u.patrolPoints.length];
+                    const reachedWp = this.moveToward(u, wp.x, wp.y, effSpeed, dt);
+                    if (reachedWp) {
+                        u.patrolIndex = (u.patrolIndex + 1) % u.patrolPoints.length;
+                    }
+                    continue;
+                }
+
+                if (u.order === "attack_target") {
+                    const targetEn = this.enemies.find((e) => e.id === u.targetEntityId);
+                    if (!targetEn) {
+                        u.order = "idle";
+                    } else {
+                        const maxEngRange = (u.snipeRange || u.range) + targetEn.r + 8;
+                        const d = Math.hypot(targetEn.x - u.x, targetEn.y - u.y);
+                        if (d <= maxEngRange) {
+                            if (u.cooldown <= 0) this.performUnitAttack(u, targetEn);
+                        } else {
+                            this.moveToward(u, targetEn.x, targetEn.y, effSpeed, dt);
+                        }
+                    }
+                    continue;
+                }
+
+                if (u.order === "move" || u.order === "attack_move") {
+                    if (u.order === "attack_move") {
+                        const scanRange = (u.snipeRange || u.range) + 56;
+                        const nearby = this.findNearestEnemy(u.x, u.y, scanRange);
+                        if (nearby) {
+                            const d = Math.hypot(nearby.x - u.x, nearby.y - u.y);
+                            if (d <= (u.snipeRange || u.range) + nearby.r + 12) {
+                                if (u.cooldown <= 0) this.performUnitAttack(u, nearby);
+                                continue;
+                            }
+                            this.moveToward(u, nearby.x, nearby.y, effSpeed, dt);
+                            continue;
+                        }
+                    }
+                    const arrived = this.moveToward(u, u.targetX, u.targetY, effSpeed, dt);
+                    if (arrived) u.order = "idle";
+                    continue;
+                }
+
+                // Always allow Aria, Kura, Dark Elves, Elf Archers, and active units to strike enemies inside reach
+                const reachCap = (u.snipeRange || u.range) + 18;
+                const autoTarget = this.findNearestEnemy(u.x, u.y, reachCap);
+                if (autoTarget) {
+                    const dAuto = Math.hypot(autoTarget.x - u.x, autoTarget.y - u.y);
+                    const targetDistFromBase = Math.hypot(autoTarget.x - this.base.x, autoTarget.y - this.base.y);
+                    if (dAuto <= (u.snipeRange || u.range) + autoTarget.r + 12) {
+                        if (u.cooldown <= 0) this.performUnitAttack(u, autoTarget);
+                    } else if (!u.holdPos && (u.isHero || (u.kind === "guard" && targetDistFromBase <= 365))) {
+                        this.moveToward(u, autoTarget.x, autoTarget.y, effSpeed, dt);
+                    }
+                }
+
+                // Keep Dark Elf guards within a disciplined base perimeter & spaced apart outside the base core,
+                // without pulling them away while actively swinging at a nearby enemy
+                const combatTarget = this.findNearestEnemy(u.x, u.y, u.range + u.r + 14);
+                if (
+                    u.kind === "guard" &&
+                    !combatTarget &&
+                    u.order !== "move" &&
+                    u.order !== "attack_move" &&
+                    u.order !== "attack_target"
+                ) {
+                    const minBaseDist = this.base.r + 68;
+                    const maxGuardLeashDist = 335;
+                    const dxBase = u.x - this.base.x;
+                    const dyBase = u.y - this.base.y;
+                    const db = Math.hypot(dxBase, dyBase);
+                    if (db < minBaseDist) {
+                        const ang = db > 0.1 ? Math.atan2(dyBase, dxBase) : 0;
+                        const pushX = Math.max(this.base.x + 82, u.x + Math.cos(ang) * 26 * dt);
+                        const pushY = u.y + Math.sin(ang) * 18 * dt;
+                        this.moveToward(u, pushX, pushY, effSpeed, dt);
+                    } else if (db > maxGuardLeashDist) {
+                        const angBack = Math.atan2(-dyBase, -dxBase);
+                        const leashX = this.base.x + Math.cos(angBack) * (maxGuardLeashDist - 18);
+                        const leashY = this.base.y + Math.sin(angBack) * (maxGuardLeashDist - 18);
+                        this.moveToward(u, leashX, leashY, effSpeed, dt);
+                    }
+                }
+                for (const other of this.units) {
+                    if (other.id === u.id) continue;
+                    const sepDist = u.r + other.r + 6;
+                    const dx = u.x - other.x;
+                    const dy = u.y - other.y;
+                    const dist = Math.hypot(dx, dy);
+                    if (dist > 0.01 && dist < sepDist) {
+                        const push = ((sepDist - dist) / sepDist) * 22 * dt;
+                        u.x = Math.max(16, Math.min(WORLD_W - 16, u.x + (dx / dist) * push));
+                        u.y = Math.max(24, Math.min(WORLD_H - 16, u.y + (dy / dist) * push));
+                    }
+                }
+            }
+
+            // FUD & FUD Whale wave forces (fighting player forces AND rival faction)
+            for (let i = this.enemies.length - 1; i >= 0; i--) {
+                const en = this.enemies[i];
+                if (en.cooldown > 0) en.cooldown = Math.max(0, en.cooldown - dt);
+                if (en.flash > 0) en.flash = Math.max(0, en.flash - dt);
+
+                if (en.isBoss && this.whaleCycleState !== "active_pass") {
+                    continue;
+                }
+
+                const rivalEnemy = this.findRivalEnemy(en, 165);
+
+                let nearestAlly = null;
+                let nearestDist = en.isBoss ? 115 : 92;
+                for (const u of this.units) {
+                    const d = Math.hypot(u.x - en.x, u.y - en.y);
+                    if (d < nearestDist) {
+                        nearestDist = d;
+                        nearestAlly = u;
+                    }
+                }
+
+                if (rivalEnemy && (!nearestAlly || Math.hypot(rivalEnemy.x - en.x, rivalEnemy.y - en.y) <= nearestDist + 20)) {
+                    const rDist = Math.hypot(rivalEnemy.x - en.x, rivalEnemy.y - en.y);
+                    if (rDist <= en.range) {
+                        if (en.cooldown <= 0) {
+                            en.cooldown = en.attackCdMax;
+                            const rIdx = this.enemies.indexOf(rivalEnemy);
+                            if (rIdx >= 0) {
+                                this.damageEnemy(rIdx, Math.round(en.atk * 0.85), rivalEnemy.x, rivalEnemy.y);
+                            }
+                        }
+                    } else {
+                        this.moveToward(en, rivalEnemy.x, rivalEnemy.y, en.speed, dt);
+                    }
+                } else if (nearestAlly) {
+                    if (nearestDist <= en.range) {
+                        if (en.cooldown <= 0) {
+                            en.cooldown = en.attackCdMax;
+                            if (en.range > 36) {
+                                const ang = Math.atan2(nearestAlly.y - en.y, nearestAlly.x - en.x);
+                                this.projectiles.push({
+                                    fromPlayer: false,
+                                    x: en.x + Math.cos(ang) * 8,
+                                    y: en.y + Math.sin(ang) * 8,
+                                    vx: Math.cos(ang) * 125,
+                                    vy: Math.sin(ang) * 125,
+                                    dmg: en.atk,
+                                    color: en.isFinalBoss ? "#ef4444" : (en.faction === "whale_wave" ? "#38bdf8" : "#fb7185"),
+                                    core: "#ffffff",
+                                    life: 1.1
+                                });
+                            } else {
+                                this.damageUnit(nearestAlly, en.atk);
+                            }
+                        }
+                    } else {
+                        this.moveToward(en, nearestAlly.x, nearestAlly.y, en.speed, dt);
+                    }
+                } else {
+                    const dBase = Math.hypot(this.base.x - en.x, this.base.y - en.y);
+                    if (dBase <= this.base.r + en.range) {
+                        if (en.cooldown <= 0) {
+                            en.cooldown = en.attackCdMax;
+                            this.damageBase(en.atk);
+                        }
+                    } else {
+                        this.moveToward(en, this.base.x, this.base.y, en.speed, dt);
+                    }
+                }
+            }
+
+            // Projectiles
+            for (let i = this.projectiles.length - 1; i >= 0; i--) {
+                const pr = this.projectiles[i];
+                pr.x += pr.vx * dt;
+                pr.y += pr.vy * dt;
+                pr.life -= dt;
+                if (pr.life <= 0) {
+                    this.projectiles.splice(i, 1);
+                    continue;
+                }
+
+                if (pr.fromPlayer) {
+                    let hit = false;
+                    for (let j = this.enemies.length - 1; j >= 0; j--) {
+                        const en = this.enemies[j];
+                        if (Math.hypot(pr.x - en.x, pr.y - en.y) <= en.r + 4) {
+                            this.damageEnemy(j, pr.dmg, pr.x, pr.y);
+                            hit = true;
+                            break;
+                        }
+                    }
+                    if (hit) this.projectiles.splice(i, 1);
+                } else {
+                    let hit = false;
+                    for (const u of this.units) {
+                        if (Math.hypot(pr.x - u.x, pr.y - u.y) <= u.r + 4) {
+                            this.damageUnit(u, pr.dmg);
+                            hit = true;
+                            break;
+                        }
+                    }
+                    if (!hit && Math.hypot(pr.x - this.base.x, pr.y - this.base.y) <= this.base.r + 3) {
+                        this.damageBase(pr.dmg);
+                        hit = true;
+                    }
+                    if (hit) this.projectiles.splice(i, 1);
+                }
+            }
+
+            for (let i = this.effects.length - 1; i >= 0; i--) {
+                const ef = this.effects[i];
+                ef.life -= dt;
+                if (ef.life <= 0) {
+                    this.effects.splice(i, 1);
+                    continue;
+                }
+                if (ef.type === "spark") {
+                    ef.x += ef.vx * dt;
+                    ef.y += ef.vy * dt;
+                } else if (ef.type === "ring") {
+                    ef.r += (ef.maxR - ef.r) * Math.min(1, dt * 10);
+                }
+            }
+
+            for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = this.floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+            }
+        }
+
+        // ====================================================================
+        // 7. 16-BIT PIXEL RENDERER (BATTLEFIELD, HEROES, UNITS, BOSS & HUD)
+        // ====================================================================
+        rect(x, y, w, h, color) {
+            this.ctx.fillStyle = color;
+            this.ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+        }
+
+        // High-color 32-bit/HD shaded sprite renderer exclusively for Aria & Kura
+        drawHero32BitSprite(u, ux, uy, step) {
+            const ctx = this.ctx;
+            const t = u.heroAnimTime || 0;
+            const moving = Math.abs(step) > 0.25;
+            const bounce = moving
+                ? Math.sin(u.walkPhase * 1.15) * 1.4
+                : Math.sin(t * 3.4) * 0.65;
+            const hx = ux;
+            const hy = uy + bounce;
+            const dir = u.facing || 1;
+
+            ctx.save();
+
+            // Soft ground shadow underneath chibi-proportioned hero
+            ctx.fillStyle = "rgba(6, 3, 18, 0.52)";
+            ctx.beginPath();
+            ctx.ellipse(ux, uy + 7.2, 7.5, 2.8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (u.kind === "aria") {
+                // Flowing back hair & starry idol twin-tails with multi-tone lavender/violet shading
+                const sway = Math.sin(t * 4.2 + (moving ? u.walkPhase * 0.4 : 0)) * (moving ? 1.8 : 0.9);
+                const backGrad = ctx.createLinearGradient(hx, hy - 8, hx, hy + 7);
+                backGrad.addColorStop(0, u.flash > 0 ? "#ffffff" : "#a855f7");
+                backGrad.addColorStop(0.55, u.flash > 0 ? "#ffffff" : "#7e22ce");
+                backGrad.addColorStop(1, u.flash > 0 ? "#ffffff" : "#4c1d95");
+
+                ctx.fillStyle = backGrad;
+                ctx.beginPath();
+                ctx.ellipse(hx - dir * 5.2 + sway * 0.5, hy + 0.5, 3.3, 6.2, dir * -0.18, 0, Math.PI * 2);
+                ctx.ellipse(hx + dir * 5.2 + sway * 0.5, hy + 0.5, 3.3, 6.2, dir * 0.18, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Cute cyan/gold idol ribbons on twin-tails
+                ctx.fillStyle = u.flash > 0 ? "#ffffff" : "#67e8f9";
+                ctx.fillRect(Math.round(hx - dir * 6.8 + sway * 0.3), Math.round(hy - 4.2), 3, 2);
+                ctx.fillRect(Math.round(hx + dir * 3.8 + sway * 0.3), Math.round(hy - 4.2), 3, 2);
+
+                // Shaded idol dress / skirt & tiny boots with cute leg bounce
+                const dressGrad = ctx.createLinearGradient(hx, hy + 1, hx, hy + 7.5);
+                dressGrad.addColorStop(0, u.flash > 0 ? "#ffffff" : "#f472b6");
+                dressGrad.addColorStop(0.6, u.flash > 0 ? "#ffffff" : "#9333ea");
+                dressGrad.addColorStop(1, u.flash > 0 ? "#ffffff" : "#581c87");
+
+                ctx.fillStyle = u.flash > 0 ? "#ffffff" : "#fde68a";
+                ctx.fillRect(Math.round(hx - 2.8), Math.round(hy + 4.4 + step * 0.8), 2, 2.6);
+                ctx.fillRect(Math.round(hx + 0.8), Math.round(hy + 4.4 - step * 0.8), 2, 2.6);
+
+                ctx.fillStyle = dressGrad;
+                ctx.beginPath();
+                ctx.moveTo(hx - 3.6, hy + 1.5);
+                ctx.lineTo(hx + 3.6, hy + 1.5);
+                ctx.lineTo(hx + 5.4, hy + 5.6);
+                ctx.lineTo(hx - 5.4, hy + 5.6);
+                ctx.closePath();
+                ctx.fill();
+
+                // Starlight trim & chest gem
+                ctx.fillStyle = "#fef08a";
+                ctx.fillRect(Math.round(hx - 4.2), Math.round(hy + 4.6), 8.4, 1);
+                ctx.fillStyle = "#22d3ee";
+                ctx.fillRect(Math.round(hx - 1), Math.round(hy + 2.2), 2, 2);
+
+                // Oversized cute chibi head with soft peach skin gradient
+                const headGrad = ctx.createRadialGradient(hx - 1.5, hy - 5.5, 1, hx, hy - 3.5, 7.5);
+                headGrad.addColorStop(0, u.flash > 0 ? "#ffffff" : "#fff1f2");
+                headGrad.addColorStop(0.7, u.flash > 0 ? "#ffffff" : "#fed7aa");
+                headGrad.addColorStop(1, u.flash > 0 ? "#ffffff" : "#fdba74");
+
+                ctx.fillStyle = headGrad;
+                ctx.beginPath();
+                ctx.ellipse(hx, hy - 3.2, 6.6, 5.6, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Rosy cheeks & cute tiny smile
+                ctx.fillStyle = "rgba(251, 113, 133, 0.58)";
+                ctx.fillRect(Math.round(hx - 4.4), Math.round(hy - 1.6), 2.2, 1.4);
+                ctx.fillRect(Math.round(hx + 2.2), Math.round(hy - 1.6), 2.2, 1.4);
+                ctx.fillStyle = "#be185d";
+                ctx.fillRect(Math.round(hx - 0.8), Math.round(hy - 0.5), 1.6, 0.9);
+
+                // Expressive sparkly cyan/violet anime eyes
+                const blink = Math.sin(t * 2.1) > 0.975;
+                [-2.4, 2.4].forEach((ex) => {
+                    if (blink) {
+                        ctx.fillStyle = "#311042";
+                        ctx.fillRect(Math.round(hx + ex - 1.1), Math.round(hy - 2.7), 2.2, 1);
+                    } else {
+                        ctx.fillStyle = "#1e1b4b";
+                        ctx.fillRect(Math.round(hx + ex - 1.3), Math.round(hy - 4.2), 2.6, 3.2);
+                        const eyeGrad = ctx.createLinearGradient(hx + ex, hy - 4, hx + ex, hy - 1.2);
+                        eyeGrad.addColorStop(0, "#67e8f9");
+                        eyeGrad.addColorStop(0.65, "#3b82f6");
+                        eyeGrad.addColorStop(1, "#7e22ce");
+                        ctx.fillStyle = eyeGrad;
+                        ctx.fillRect(Math.round(hx + ex - 0.9), Math.round(hy - 3.8), 1.8, 2.4);
+                        // Bright white catchlight
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillRect(Math.round(hx + ex - 0.8), Math.round(hy - 3.7), 1.1, 1.1);
+                    }
+                });
+
+                // Shaded idol crown & layered bangs with glossy highlight
+                const crownGrad = ctx.createLinearGradient(hx, hy - 9.5, hx, hy - 2.5);
+                crownGrad.addColorStop(0, u.flash > 0 ? "#ffffff" : "#f3e8ff");
+                crownGrad.addColorStop(0.55, u.flash > 0 ? "#ffffff" : "#c084fc");
+                crownGrad.addColorStop(1, u.flash > 0 ? "#ffffff" : "#7e22ce");
+
+                ctx.fillStyle = crownGrad;
+                ctx.beginPath();
+                ctx.moveTo(hx - 6.8, hy - 3.4);
+                ctx.quadraticCurveTo(hx, hy - 9.8, hx + 6.8, hy - 3.4);
+                ctx.lineTo(hx + 4.4, hy - 4.8);
+                ctx.lineTo(hx + 2.1, hy - 3.2);
+                ctx.lineTo(hx, hy - 5.2);
+                ctx.lineTo(hx - 2.1, hy - 3.2);
+                ctx.lineTo(hx - 4.4, hy - 4.8);
+                ctx.closePath();
+                ctx.fill();
+
+                // Hair shine band & tiny tiara star
+                ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+                ctx.fillRect(Math.round(hx - 3.6), Math.round(hy - 6.6), 7.2, 1.1);
+                ctx.fillStyle = "#fde047";
+                ctx.fillRect(Math.round(hx - 1), Math.round(hy - 8.4), 2, 2);
+            } else {
+                // KURA: High-color 32-bit/HD shaded cute rocker witch with twin spikes, gold/crimson trim & amp aura
+                const sway = Math.sin(t * 4.8 + (moving ? u.walkPhase * 0.45 : 0)) * (moving ? 1.9 : 1.0);
+                const hairGrad = ctx.createLinearGradient(hx, hy - 9, hx, hy + 6);
+                hairGrad.addColorStop(0, u.flash > 0 ? "#ffffff" : "#f43f5e");
+                hairGrad.addColorStop(0.55, u.flash > 0 ? "#ffffff" : "#be185d");
+                hairGrad.addColorStop(1, u.flash > 0 ? "#ffffff" : "#500724");
+
+                // Rocker twin side-tails & gold hair clips
+                ctx.fillStyle = hairGrad;
+                ctx.beginPath();
+                ctx.ellipse(hx - dir * 5.6 + sway * 0.5, hy - 0.5, 3.4, 5.4, dir * -0.25, 0, Math.PI * 2);
+                ctx.ellipse(hx + dir * 5.6 + sway * 0.5, hy - 0.5, 3.4, 5.4, dir * 0.25, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = "#facc15";
+                ctx.fillRect(Math.round(hx - dir * 6.5 + sway * 0.3), Math.round(hy - 4.5), 2.5, 1.8);
+                ctx.fillRect(Math.round(hx + dir * 4.0 + sway * 0.3), Math.round(hy - 4.5), 2.5, 1.8);
+
+                // Rocker outfit & golden boots
+                const jacketGrad = ctx.createLinearGradient(hx, hy + 1, hx, hy + 7.5);
+                jacketGrad.addColorStop(0, u.flash > 0 ? "#ffffff" : "#fb7185");
+                jacketGrad.addColorStop(0.5, u.flash > 0 ? "#ffffff" : "#9d174d");
+                jacketGrad.addColorStop(1, u.flash > 0 ? "#ffffff" : "#311042");
+
+                ctx.fillStyle = u.flash > 0 ? "#ffffff" : "#facc15";
+                ctx.fillRect(Math.round(hx - 3.0), Math.round(hy + 4.4 + step * 0.8), 2.2, 2.6);
+                ctx.fillRect(Math.round(hx + 0.8), Math.round(hy + 4.4 - step * 0.8), 2.2, 2.6);
+
+                ctx.fillStyle = jacketGrad;
+                ctx.beginPath();
+                ctx.moveTo(hx - 4.2, hy + 1.5);
+                ctx.lineTo(hx + 4.2, hy + 1.5);
+                ctx.lineTo(hx + 5.8, hy + 5.6);
+                ctx.lineTo(hx - 5.8, hy + 5.6);
+                ctx.closePath();
+                ctx.fill();
+
+                // Gold studded collar & heart/chord emblem
+                ctx.fillStyle = "#fde047";
+                ctx.fillRect(Math.round(hx - 3.6), Math.round(hy + 1.4), 7.2, 1.1);
+                ctx.fillStyle = "#38bdf8";
+                ctx.fillRect(Math.round(hx - 1.1), Math.round(hy + 2.9), 2.2, 1.8);
+
+                // Cute chibi head with warm peach shading
+                const headGrad = ctx.createRadialGradient(hx - 1.5, hy - 5.5, 1, hx, hy - 3.2, 7.8);
+                headGrad.addColorStop(0, u.flash > 0 ? "#ffffff" : "#fff1f2");
+                headGrad.addColorStop(0.7, u.flash > 0 ? "#ffffff" : "#fed7aa");
+                headGrad.addColorStop(1, u.flash > 0 ? "#ffffff" : "#fb923c");
+
+                ctx.fillStyle = headGrad;
+                ctx.beginPath();
+                ctx.ellipse(hx, hy - 3.2, 6.8, 5.7, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Rosy cheeks & confident cute grin
+                ctx.fillStyle = "rgba(244, 63, 94, 0.56)";
+                ctx.fillRect(Math.round(hx - 4.5), Math.round(hy - 1.5), 2.2, 1.4);
+                ctx.fillRect(Math.round(hx + 2.3), Math.round(hy - 1.5), 2.2, 1.4);
+                ctx.fillStyle = "#881337";
+                ctx.fillRect(Math.round(hx - 1.1), Math.round(hy - 0.5), 2.2, 1.0);
+
+                // Expressive golden/amber rocker eyes with highlights
+                const blink = Math.sin(t * 2.4 + 1.1) > 0.975;
+                [-2.4, 2.4].forEach((ex) => {
+                    if (blink) {
+                        ctx.fillStyle = "#311042";
+                        ctx.fillRect(Math.round(hx + ex - 1.1), Math.round(hy - 2.7), 2.2, 1);
+                    } else {
+                        ctx.fillStyle = "#1e1b4b";
+                        ctx.fillRect(Math.round(hx + ex - 1.3), Math.round(hy - 4.2), 2.6, 3.2);
+                        const eyeGrad = ctx.createLinearGradient(hx + ex, hy - 4, hx + ex, hy - 1.2);
+                        eyeGrad.addColorStop(0, "#fde047");
+                        eyeGrad.addColorStop(0.65, "#f97316");
+                        eyeGrad.addColorStop(1, "#db2777");
+                        ctx.fillStyle = eyeGrad;
+                        ctx.fillRect(Math.round(hx + ex - 0.9), Math.round(hy - 3.8), 1.8, 2.4);
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillRect(Math.round(hx + ex - 0.8), Math.round(hy - 3.7), 1.1, 1.1);
+                    }
+                });
+
+                // Spiky rocker bangs & golden crown crest
+                ctx.fillStyle = hairGrad;
+                ctx.beginPath();
+                ctx.moveTo(hx - 7.0, hy - 3.2);
+                ctx.lineTo(hx - 4.6, hy - 8.6);
+                ctx.lineTo(hx - 2.2, hy - 5.4);
+                ctx.lineTo(hx, hy - 9.2);
+                ctx.lineTo(hx + 2.2, hy - 5.4);
+                ctx.lineTo(hx + 4.6, hy - 8.6);
+                ctx.lineTo(hx + 7.0, hy - 3.2);
+                ctx.lineTo(hx + 3.6, hy - 4.6);
+                ctx.lineTo(hx, hy - 3.2);
+                ctx.lineTo(hx - 3.6, hy - 4.6);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+                ctx.fillRect(Math.round(hx - 3.4), Math.round(hy - 6.5), 6.8, 1.0);
+                ctx.fillStyle = "#facc15";
+                ctx.fillRect(Math.round(hx - 1.2), Math.round(hy - 8.6), 2.4, 2.0);
+            }
+
+            ctx.restore();
+        }
+
+        drawBattlefield() {
+            const ctx = this.ctx;
+            const tile = 24;
+            const startCol = Math.floor(this.camX / tile);
+            const endCol = Math.min(Math.ceil(WORLD_W / tile), Math.ceil((this.camX + VIEW_W) / tile));
+            const startRow = Math.floor(this.camY / tile);
+            const endRow = Math.min(Math.ceil(WORLD_H / tile), Math.ceil((this.camY + PLAY_H) / tile));
+
+            for (let r = startRow; r < endRow; r++) {
+                for (let c = startCol; c < endCol; c++) {
+                    const sx = c * tile - this.camX;
+                    const sy = r * tile - this.camY;
+                    const even = (r + c) % 2 === 0;
+                    this.rect(sx, sy, tile, tile, even ? "#120926" : "#180c33");
+                    if ((r * 7 + c * 13) % 11 === 0) {
+                        this.rect(sx + 8, sy + 9, 2, 2, "#2e1065");
+                    }
+                }
+            }
+
+            for (const n of this.nodes) {
+                if (n.amount <= 0) continue;
+                const sx = n.x - this.camX;
+                const sy = n.y - this.camY;
+                const bob = Math.round(Math.sin(n.pulse) * 1.5);
+                this.rect(sx - 9, sy + 5, 18, 4, "rgba(0,0,0,0.45)");
+                this.rect(sx - 6, sy - 6 + bob, 12, 11, "#6b21a8");
+                this.rect(sx - 4, sy - 4 + bob, 8, 7, "#c084fc");
+                this.rect(sx - 2, sy - 5 + bob, 4, 3, "#f5d0fe");
+            }
+
+            // Soltoshi Sanctuary Base
+            const bx = this.base.x - this.camX;
+            const by = this.base.y - this.camY;
+            const bCol = this.base.flash > 0 ? "#ffffff" : "#581c87";
+            const bTrim = this.base.flash > 0 ? "#ffffff" : "#facc15";
+            this.rect(bx - 22, by - 18, 44, 36, bCol);
+            this.rect(bx - 16, by - 24, 32, 10, "#7e22ce");
+            this.rect(bx - 22, by - 18, 44, 3, bTrim);
+            this.rect(bx - 5, by - 5, 10, 10, "#22d3ee");
+            const bHpRatio = Math.max(0, this.base.hp / this.base.maxHp);
+            this.rect(bx - 22, by - 30, 44, 4, "#0f172a");
+            this.rect(bx - 22, by - 30, Math.round(44 * bHpRatio), 4, "#4ade80");
+
+            // Friendly units & heroines
+            for (const u of this.units) {
+                const animRatio = (u.attackAnim > 0 && u.attackAnimMax > 0)
+                    ? Math.sin(((u.attackAnimMax - u.attackAnim) / u.attackAnimMax) * Math.PI)
+                    : 0;
+                const lungeX = animRatio * Math.cos(u.attackAngle || 0) * 5;
+                const lungeY = animRatio * Math.sin(u.attackAngle || 0) * 3;
+                const ux = Math.round(u.x - this.camX + lungeX);
+                const uy = Math.round(u.y - this.camY + lungeY);
+                const selected = this.selectedIds.includes(u.id);
+                const step = Math.round(Math.sin(u.walkPhase) * 1.5);
+
+                if (selected) {
+                    ctx.save();
+                    ctx.strokeStyle = u.kind === "kura" ? "#facc15" : "#22d3ee";
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.ellipse(ux, uy + 6, u.r + 3, 4, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                if (u.wardTimer > 0 || (u.shield && u.shield > 0)) {
+                    ctx.save();
+                    ctx.strokeStyle = "#4ade80";
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.arc(ux, uy, u.r + 4, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                if (u.kind === "aria") {
+                    this.drawHero32BitSprite(u, ux, uy, step);
+                } else if (u.kind === "kura") {
+                    this.drawHero32BitSprite(u, ux, uy, step);
+                } else if (u.kind === "wisp") {
+                    this.rect(ux - 4, uy - 4, 8, 8, u.flash > 0 ? "#ffffff" : "#0891b2");
+                    this.rect(ux - 2, uy - 2, 4, 4, "#67e8f9");
+                    if (u.carry > 0) {
+                        this.rect(ux - 2, uy - 8, 4, 3, "#e879f9");
+                    }
+                } else if (u.kind === "archer") {
+                    // Adorable Elf Archer: pointed elf ears, expressive eyes, emerald/silver ranger garb & bow
+                    const dirSign = Math.cos(u.attackAngle || 0) < -0.15 ? -1 : 1;
+                    this.rect(ux - 5, uy - 4, 10, 9, u.flash > 0 ? "#ffffff" : "#15803d");
+                    this.rect(ux - 4, uy - 6, 8, 3, u.flash > 0 ? "#ffffff" : "#4ade80");
+                    this.rect(ux - 4, uy - 4, 8, 4, u.flash > 0 ? "#ffffff" : "#fde68a");
+                    // Cute pointed elf ears
+                    this.rect(ux - 7, uy - 4, 2, 2, u.flash > 0 ? "#ffffff" : "#fcd34d");
+                    this.rect(ux + 5, uy - 4, 2, 2, u.flash > 0 ? "#ffffff" : "#fcd34d");
+                    // Expressive anime eyes with white gleam
+                    this.rect(ux - 2, uy - 3, 2, 2, "#0f172a");
+                    this.rect(ux + 1, uy - 3, 2, 2, "#0f172a");
+                    this.rect(ux - 2, uy - 3, 1, 1, "#ffffff");
+                    this.rect(ux + 1, uy - 3, 1, 1, "#ffffff");
+                    // Silver/emerald quiver & nimble boots
+                    this.rect(ux - dirSign * 5, uy - 3, 2, 5, "#cbd5e1");
+                    this.rect(ux - 3, uy + 5 + step, 2, 2, "#86efac");
+                    this.rect(ux + 1, uy + 5 - step, 2, 2, "#86efac");
+
+                    // Cute ranger bow arc
+                    ctx.save();
+                    ctx.strokeStyle = animRatio > 0 ? "#fef08a" : "#e2e8f0";
+                    ctx.lineWidth = 1.3;
+                    ctx.beginPath();
+                    ctx.arc(ux + dirSign * 5, uy, 5, (u.attackAngle || 0) - 0.9, (u.attackAngle || 0) + 0.9);
+                    ctx.stroke();
+                    ctx.restore();
+                } else {
+                    // Dark Elf Soldier: obsidian/violet & crimson blade armor, pointed dark-elf ears & glowing eyes
+                    const swingAng = (u.attackAngle || 0) + (animRatio - 0.5) * 1.35;
+                    const bladeLen = 7 + Math.round(animRatio * 5);
+                    const sbx = ux + Math.round(Math.cos(swingAng) * 4);
+                    const sby = uy + Math.round(Math.sin(swingAng) * 3);
+                    const tipX = sbx + Math.round(Math.cos(swingAng) * bladeLen);
+                    const tipY = sby + Math.round(Math.sin(swingAng) * bladeLen);
+
+                    this.rect(ux - 5, uy - 5, 10, 10, u.flash > 0 ? "#ffffff" : "#3b0764");
+                    this.rect(ux - 4, uy - 6, 8, 3, u.flash > 0 ? "#ffffff" : "#c084fc");
+                    this.rect(ux - 7, uy - 5, 2, 2, u.flash > 0 ? "#ffffff" : "#d8b4fe");
+                    this.rect(ux + 5, uy - 5, 2, 2, u.flash > 0 ? "#ffffff" : "#d8b4fe");
+                    this.rect(ux - 3, uy - 3, 6, 4, "#1e1b4b");
+                    this.rect(ux - 2, uy - 2, 2, 2, "#f43f5e");
+                    this.rect(ux + 1, uy - 2, 2, 2, "#f43f5e");
+                    this.rect(ux - 3, uy + 5 + step, 2, 2, "#a855f7");
+                    this.rect(ux + 1, uy + 5 - step, 2, 2, "#a855f7");
+
+                    // Dark Elf blade & animated slash arc during attack lunge
+                    ctx.save();
+                    ctx.strokeStyle = animRatio > 0 ? "#e879f9" : "#e2e8f0";
+                    ctx.lineWidth = animRatio > 0 ? 2 : 1.3;
+                    ctx.beginPath();
+                    ctx.moveTo(sbx, sby);
+                    ctx.lineTo(tipX, tipY);
+                    ctx.stroke();
+
+                    if (animRatio > 0.08) {
+                        ctx.globalAlpha = Math.min(1, animRatio * 1.25);
+                        ctx.strokeStyle = "#f472b6";
+                        ctx.lineWidth = 1.6;
+                        ctx.beginPath();
+                        ctx.arc(ux, uy, u.r + 5, (u.attackAngle || 0) - 0.85, (u.attackAngle || 0) + 0.85);
+                        ctx.stroke();
+
+                        ctx.strokeStyle = "#ffffff";
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.arc(ux, uy, u.r + 3, (u.attackAngle || 0) - 0.55, (u.attackAngle || 0) + 0.55);
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                }
+
+                const hpR = Math.max(0, u.hp / u.maxHp);
+                this.rect(ux - 7, uy - 10, 14, 2, "#0f172a");
+                this.rect(ux - 7, uy - 10, Math.round(14 * hpR), 2, u.isHero ? "#22d3ee" : (u.kind === "archer" ? "#86efac" : "#c084fc"));
+            }
+
+            // FUD & FUD Whale wave enemies
+            for (const en of this.enemies) {
+                const ex = Math.round(en.x - this.camX);
+                const ey = Math.round(en.y - this.camY);
+                if (en.isBoss) {
+                    const isRed = en.isFinalBoss || this.wave >= this.maxWaves;
+                    const hullCol = en.flash > 0 ? "#ffffff" : (isRed ? "#dc2626" : "#1d4ed8");
+                    const finBaseCol = isRed ? "#7f1d1d" : "#1e3a8a";
+                    const bellyCol = en.flash > 0 ? "#ffffff" : (isRed ? "#fca5a5" : "#7dd3fc");
+                    const finCol = isRed ? "#ef4444" : "#fb7185";
+                    this.rect(ex - 26, ey - 17, 52, 34, hullCol);
+                    this.rect(ex - 30, ey - 6, 6, 12, finBaseCol);
+                    this.rect(ex - 20, ey + 5, 40, 8, bellyCol);
+                    this.rect(ex - 3, ey - 23, 7, 6, finCol);
+                    this.rect(ex - 12, ey - 5, 4, 4, "#facc15");
+                    this.rect(ex + 8, ey - 5, 4, 4, "#facc15");
+                } else if (en.kind === "elite_overlord") {
+                    this.rect(ex - 12, ey - 12, 24, 24, en.flash > 0 ? "#ffffff" : "#7f1d1d");
+                    this.rect(ex - 9, ey - 9, 18, 16, en.flash > 0 ? "#ffffff" : "#dc2626");
+                    this.rect(ex - 11, ey - 15, 5, 4, "#facc15");
+                    this.rect(ex + 6, ey - 15, 5, 4, "#facc15");
+                    this.rect(ex - 5, ey - 3, 3, 3, "#fef08a");
+                    this.rect(ex + 2, ey - 3, 3, 3, "#fef08a");
+                } else if (en.kind === "elite_whale") {
+                    this.rect(ex - 12, ey - 9, 24, 18, en.flash > 0 ? "#ffffff" : "#075985");
+                    this.rect(ex - 9, ey - 6, 18, 10, en.flash > 0 ? "#ffffff" : "#0284c7");
+                    this.rect(ex - 2, ey - 13, 5, 4, "#fb7185");
+                    this.rect(ex - 6, ey - 2, 3, 3, "#fde047");
+                    this.rect(ex + 3, ey - 2, 3, 3, "#fde047");
+                } else if (en.kind === "whale_fin") {
+                    this.rect(ex - 8, ey - 6, 16, 12, en.flash > 0 ? "#ffffff" : "#0369a1");
+                    this.rect(ex - 5, ey - 3, 10, 6, en.flash > 0 ? "#ffffff" : "#38bdf8");
+                    this.rect(ex - 2, ey - 9, 4, 3, "#bae6fd");
+                } else if (en.kind === "brute") {
+                    this.rect(ex - 8, ey - 8, 16, 16, en.flash > 0 ? "#ffffff" : "#991b1b");
+                    this.rect(ex - 6, ey - 6, 12, 10, en.flash > 0 ? "#ffffff" : "#ef4444");
+                    this.rect(ex - 3, ey - 2, 2, 2, "#fef08a");
+                    this.rect(ex + 2, ey - 2, 2, 2, "#fef08a");
+                } else if (en.kind === "phantom") {
+                    this.rect(ex - 6, ey - 6, 12, 12, en.flash > 0 ? "#ffffff" : "#831843");
+                    this.rect(ex - 4, ey - 4, 8, 8, en.flash > 0 ? "#ffffff" : "#db2777");
+                    this.rect(ex - 2, ey - 2, 2, 2, "#67e8f9");
+                    this.rect(ex + 1, ey - 2, 2, 2, "#67e8f9");
+                } else if (en.kind === "drone") {
+                    this.rect(ex - 5, ey - 4, 10, 8, en.flash > 0 ? "#ffffff" : "#9f1239");
+                    this.rect(ex - 3, ey - 2, 6, 4, en.flash > 0 ? "#ffffff" : "#fb7185");
+                    this.rect(ex - 1, ey - 1, 2, 2, "#fef08a");
+                } else {
+                    // Bearish Imp
+                    this.rect(ex - 5, ey - 5, 10, 10, en.flash > 0 ? "#ffffff" : "#be123c");
+                    this.rect(ex - 5, ey - 7, 3, 3, en.flash > 0 ? "#ffffff" : "#9f1239");
+                    this.rect(ex + 2, ey - 7, 3, 3, en.flash > 0 ? "#ffffff" : "#9f1239");
+                    this.rect(ex - 3, ey - 2, 2, 2, "#fde047");
+                    this.rect(ex + 1, ey - 2, 2, 2, "#fde047");
+                }
+
+                const bw = en.isBoss ? 48 : (en.isElite ? 22 : 14);
+                const bh = en.isBoss ? 3 : 2;
+                const barY = ey - (en.isBoss ? 29 : (en.isElite ? 18 : 10));
+                const hr = Math.max(0, en.hp / en.maxHp);
+                this.rect(ex - bw / 2, barY, bw, bh, "#0f172a");
+                this.rect(
+                    ex - bw / 2,
+                    barY,
+                    Math.round(bw * hr),
+                    bh,
+                    en.isFinalBoss ? "#ef4444" : (en.isElite ? "#f59e0b" : (en.faction === "whale_wave" ? "#38bdf8" : "#fb7185"))
+                );
+            }
+
+            // Projectiles
+            for (const pr of this.projectiles) {
+                const px = Math.round(pr.x - this.camX);
+                const py = Math.round(pr.y - this.camY);
+                if (pr.isArrow) {
+                    const tailX = px - Math.round(Math.cos(pr.angle || 0) * 6);
+                    const tailY = py - Math.round(Math.sin(pr.angle || 0) * 6);
+                    ctx.save();
+                    ctx.strokeStyle = pr.color;
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(tailX, tailY);
+                    ctx.lineTo(px, py);
+                    ctx.stroke();
+                    ctx.restore();
+                    this.rect(px - 1, py - 1, 2, 2, pr.core);
+                } else {
+                    this.rect(px - 3, py - 3, 6, 6, pr.color);
+                    this.rect(px - 1, py - 1, 2, 2, pr.core);
+                }
+            }
+
+            // Shockwave rings & sparks
+            for (const ef of this.effects) {
+                const sx = Math.round(ef.x - this.camX);
+                const sy = Math.round(ef.y - this.camY);
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ef.life / ef.maxLife);
+                if (ef.type === "ring") {
+                    ctx.strokeStyle = ef.color;
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, Math.max(2, ef.r), 0, Math.PI * 2);
+                    ctx.stroke();
+                } else {
+                    this.rect(sx, sy, ef.size, ef.size, ef.color);
+                }
+                ctx.restore();
+            }
+
+            // Floating combat & resource text
+            for (const ft of this.floatingTexts) {
+                const fx = Math.round(ft.x - this.camX);
+                const fy = Math.round(ft.y - this.camY);
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+                ctx.font = "bold 7px monospace";
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#090414";
+                ctx.fillText(ft.text, fx + 1, fy + 1);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, fx, fy);
+                ctx.restore();
+            }
+
+            // Box-selection rectangle
+            if (this.dragSelect.active && this.dragSelect.moved) {
+                const x1 = Math.min(this.dragSelect.startScreenX, this.dragSelect.curScreenX);
+                const y1 = Math.min(this.dragSelect.startScreenY, this.dragSelect.curScreenY);
+                const w = Math.abs(this.dragSelect.curScreenX - this.dragSelect.startScreenX);
+                const h = Math.abs(this.dragSelect.curScreenY - this.dragSelect.startScreenY);
+                ctx.save();
+                ctx.fillStyle = "rgba(34, 211, 238, 0.14)";
+                ctx.fillRect(x1, y1, w, h);
+                ctx.strokeStyle = "#22d3ee";
+                ctx.lineWidth = 1;
+                ctx.strokeRect(x1, y1, w, h);
+                ctx.restore();
+            }
+        }
+
+        drawHud() {
+            const ctx = this.ctx;
+            const hudY = PLAY_H;
+            this.rect(0, hudY, VIEW_W, HUD_H, "#100624");
+            this.rect(0, hudY, VIEW_W, 2, "#a855f7");
+
+            ctx.save();
+            ctx.font = "bold 7px monospace";
+            ctx.textAlign = "left";
+
+            // Top resource & wave bar
+            this.rect(0, 0, VIEW_W, 12, "rgba(9, 4, 20, 0.88)");
+            ctx.fillStyle = "#e879f9";
+            ctx.fillText(`$PBTC ${this.crystals}`, 6, 8);
+            ctx.fillStyle = "#fde047";
+            ctx.fillText(`WAVE ${this.wave}/${this.maxWaves}`, 68, 8);
+            ctx.fillStyle = "#4ade80";
+            ctx.fillText(`BASE ${this.base.hp}/${this.base.maxHp}`, 122, 8);
+            ctx.fillStyle = "#38bdf8";
+            const whaleLabel = this.whaleCycleState === "active_pass"
+                ? `WHALE ${Math.ceil(this.whaleCycleTimer)}S`
+                : (this.whaleCycleState === "cooldown"
+                    ? `WHALE CD ${Math.ceil(this.whaleCycleTimer)}S`
+                    : `WHALE ${Math.max(0, Math.ceil(this.earlyWhaleTimer))}S`);
+            ctx.fillText(whaleLabel, 192, 8);
+            ctx.fillStyle = "#f8fafc";
+            ctx.textAlign = "right";
+            ctx.fillText(`${this.audio.muted ? "MUTE" : this.audio.currentTrack.short} • PTS ${this.score}`, VIEW_W - 6, 8);
+
+            // Bottom HUD: Selected Hero / Unit Card
+            ctx.textAlign = "left";
+            const sel = this.getSelectedUnits();
+            const lead = sel[0];
+            if (lead) {
+                ctx.fillStyle = lead.kind === "kura" ? "#facc15" : "#67e8f9";
+                const title = sel.length > 1 ? `${lead.name} (+${sel.length - 1})` : lead.name;
+                ctx.fillText(title, 6, hudY + 11);
+                ctx.fillStyle = "#f8fafc";
+                ctx.fillText(`HP ${Math.ceil(lead.hp)}/${lead.maxHp}  ATK ${lead.atk}  ARM ${lead.armor}`, 6, hudY + 21);
+
+                if (lead.isHero) {
+                    const fmtCd = (cd, cost) => (cd <= 0 && lead.mana >= cost ? "RDY" : `${Math.ceil(cd)}S`);
+                    ctx.fillStyle = "#fbcfe8";
+                    ctx.fillText(
+                        `MP ${Math.floor(lead.mana)} [Q]${fmtCd(lead.cd1, 20)} [W]${fmtCd(lead.cd2, 30)} [E]${fmtCd(lead.cd3, 25)} [R]${fmtCd(lead.cd4, 45)}`,
+                        6,
+                        hudY + 31
+                    );
+                } else {
+                    ctx.fillStyle = "#cbd5e1";
+                    ctx.fillText(`ORDER: ${lead.order.toUpperCase()}`, 6, hudY + 31);
+                }
+            } else {
+                ctx.fillStyle = "#cbd5e1";
+                ctx.fillText("NO UNIT SELECTED — TAP/CLICK OR USE 1/2/3", 6, hudY + 14);
+                ctx.fillStyle = "#94a3b8";
+                ctx.fillText(this.attackMoveMode ? "MODE: ATTACK-MOVE" : "MODE: SMART MOVE/ACT", 6, hudY + 26);
+            }
+
+            // Minimap on bottom-right
+            const mmX = VIEW_W - 76;
+            const mmY = hudY + 5;
+            const mmW = 68;
+            const mmH = 34;
+            this.rect(mmX, mmY, mmW, mmH, "#070312");
+            ctx.strokeStyle = "#c084fc";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(mmX + 0.5, mmY + 0.5, mmW - 1, mmH - 1);
+
+            for (const n of this.nodes) {
+                if (n.amount > 0) {
+                    this.rect(mmX + (n.x / WORLD_W) * mmW, mmY + (n.y / WORLD_H) * mmH, 2, 2, "#c084fc");
+                }
+            }
+            this.rect(mmX + (this.base.x / WORLD_W) * mmW - 1, mmY + (this.base.y / WORLD_H) * mmH - 1, 3, 3, "#4ade80");
+            for (const u of this.units) {
+                this.rect(
+                    mmX + (u.x / WORLD_W) * mmW,
+                    mmY + (u.y / WORLD_H) * mmH,
+                    2,
+                    2,
+                    u.kind === "kura" ? "#facc15" : (u.kind === "archer" ? "#86efac" : "#22d3ee")
+                );
+            }
+            for (const en of this.enemies) {
+                this.rect(
+                    mmX + (en.x / WORLD_W) * mmW,
+                    mmY + (en.y / WORLD_H) * mmH,
+                    en.isBoss ? 4 : (en.isElite ? 3 : 2),
+                    en.isBoss ? 4 : (en.isElite ? 3 : 2),
+                    en.isFinalBoss ? "#ef4444" : (en.isElite ? "#f59e0b" : (en.faction === "whale_wave" ? "#38bdf8" : "#fb7185"))
+                );
+            }
+
+            ctx.strokeStyle = "#f8fafc";
+            ctx.strokeRect(
+                mmX + (this.camX / WORLD_W) * mmW,
+                mmY + (this.camY / WORLD_H) * mmH,
+                (VIEW_W / WORLD_W) * mmW,
+                (PLAY_H / WORLD_H) * mmH
+            );
+
+            if (this.bannerTimer > 0) {
+                const bw = 248;
+                const bh = 16;
+                const bx = Math.round((VIEW_W - bw) / 2);
+                const by = 18;
+                this.rect(bx, by, bw, bh, "rgba(15, 6, 36, 0.92)");
+                this.rect(bx, by, bw, 1.5, "#facc15");
+                ctx.font = "bold 8px monospace";
+                ctx.textAlign = "center";
+                ctx.fillStyle = "#fef08a";
+                ctx.fillText(this.bannerText, VIEW_W / 2, by + 11);
+            }
+
+            if (this.phase !== "playing") {
+                const ow = 292;
+                const oh = 78;
+                const ox = Math.round((VIEW_W - ow) / 2);
+                const oy = Math.round((PLAY_H - oh) / 2);
+                this.rect(ox, oy, ow, oh, "rgba(9, 4, 20, 0.94)");
+                this.rect(ox, oy, ow, 2, "#c084fc");
+                this.rect(ox, oy + oh - 2, ow, 2, "#22d3ee");
+
+                ctx.textAlign = "center";
+                ctx.font = "bold 11px monospace";
+                ctx.fillStyle = "#fef08a";
+                const heading = this.phase === "title"
+                    ? "ARIA & KURA: SOLTOSHI RTS"
+                    : (this.phase === "victory" ? "SOLTOSHI VICTORY!" : "SANCTUARY FALLEN");
+                ctx.fillText(heading, VIEW_W / 2, oy + 22);
+
+                ctx.font = "bold 7.5px monospace";
+                ctx.fillStyle = "#f3e8ff";
+                ctx.fillText("DRAG/TAP SELECT • R-CLICK/TAP ORDER • 1/2/3/A/L/Q/W/E/R", VIEW_W / 2, oy + 41);
+
+                ctx.fillStyle = "#22d3ee";
+                ctx.fillText("CLICK CANVAS OR START [ENTER]", VIEW_W / 2, oy + 59);
+            }
+
+            ctx.restore();
+        }
+
+        render() {
+            this.drawBattlefield();
+            this.drawHud();
+        }
+
+        loop(now, lastTime = now) {
+            const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+            try {
+                this.update(dt);
+                this.render();
+            } catch (err) {
+                console.error("RTS loop error:", err);
+            }
+            requestAnimationFrame((nextNow) => this.loop(nextNow, now));
+        }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+        const canvas = document.getElementById("rtsCanvas");
+        if (!canvas) return;
+        const game = new SoltoshiRtsGame(canvas);
+        requestAnimationFrame((now) => game.loop(now, now));
+    });
+})();
+</script>
+</body>
+</html>
